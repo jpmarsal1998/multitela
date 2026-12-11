@@ -48,7 +48,7 @@ O botão **Testar IP** mostra o IP que aquela conta está usando. A senha fica c
 ## Atualizações
 O rodapé mostra a versão e se está atualizada. O app procura versão nova ao abrir e a cada 3 horas,
 baixa sozinho e mostra **"Reiniciar e atualizar"**. As versões ficam nas Releases do GitHub
-(`jpmarsal1998/multitela`). Para lançar uma versão: aumente `version` no `package.json`, envie o código e crie a tag `vX.Y.Z`;
+(`jpmarsal1998/multitela`). Para lançar uma versão: aumente `version` no `package.json`, envie o código e envie para o `main`;
 o GitHub Actions (`.github/workflows/release.yml`) monta o instalador no Windows e publica.
 
 ## Rodar a partir do código

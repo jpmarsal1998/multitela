@@ -1,15 +1,20 @@
 # Gera o instalador no Windows e publica a atualização nas Releases do GitHub.
-# Para lançar uma versão nova: aumente "version" no package.json e crie a tag
-# correspondente (ex.: v1.3.1). O app instalado baixa a atualização sozinho.
+# Para lançar uma versão nova: aumente "version" no package.json e envie para o main.
+# O electron-builder cria a Release (e a tag vX.Y.Z) e o app instalado baixa sozinho.
 name: Publicar versão
 
 on:
   push:
-    tags: ['v*']
+    branches: [main]
+    paths: ['package.json']
   workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   windows:
