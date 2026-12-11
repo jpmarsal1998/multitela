@@ -47,6 +47,9 @@ function fillForm(li, s) {
   pos.replaceChildren(...[...Array(Math.max(1, n))].map((_, i) => new Option(String(i + 1), String(i + 1))));
   pos.value = String(slotOf(s.id) || n);
   li.querySelector('.autoStart').checked = s.autoStart;
+  li.querySelector('.siteFps').value = s.fps || '';
+  li.querySelector('.siteFpsCustom').value = s.fpsCustom || '';
+  li.querySelector('.siteFpsCustom').hidden = s.fps !== 'custom';
   li.querySelector('.lAuto').checked = s.login.auto;
   li.querySelector('.lUser').value = s.login.user;
   li.querySelector('.lPass').value = '';
@@ -123,12 +126,18 @@ function renderSidebar() {
   $('rightClickFocus').checked = state.rightClickFocus;
   $('openAtLogin').checked = state.openAtLogin;
   if (document.activeElement !== $('fps')) $('fps').value = state.fps;
+  $('fpsCustom').hidden = state.fps !== 'custom';
+  if (document.activeElement !== $('fpsCustom')) $('fpsCustom').value = state.fpsCustom;
+  $('fpsLock').checked = state.fpsLock;
+  $('fpsLock').disabled = state.fps === 'unlimited';
   const hz = state.monitorHz;
-  const n = Number(state.fps);
+  const n = state.fps === 'custom' ? state.fpsCustom : Number(state.fps);
+  const exact = state.uncapped && !state.needsRestart;
   $('fpsInfo').textContent = `Seu monitor: ${hz} Hz. ` + (
     state.fps === 'auto' ? 'Os jogos acompanham o monitor.' :
     state.fps === 'unlimited' ? 'Sem limite: usa bem mais CPU e placa de vídeo.' :
-    n < hz ? `Limitado a ${n} FPS (economiza CPU/placa de vídeo).` :
+    state.fpsLock ? (exact ? `Fixado em ${n} FPS.` : `Será fixado em ${n} FPS depois de reiniciar.`) :
+    n < hz ? `Até ${n} FPS (economiza CPU/placa de vídeo).` :
     n === hz ? `${n} FPS, igual ao monitor.` :
     `${n} FPS: acima do monitor, roda sem sincronia de tela.`);
   $('restartBtn').hidden = !state.needsRestart;
@@ -413,6 +422,17 @@ $('borderless').addEventListener('change', () => cmd('borderless'));
 $('autoReconnect').addEventListener('change', () => cmd('autoReconnect'));
 $('rightClickFocus').addEventListener('change', () => cmd('rightClickFocus'));
 $('openAtLogin').addEventListener('change', () => cmd('openAtLogin'));
+$('fpsCustom').addEventListener('change', (e) => cmd('fps', { value: 'custom', custom: e.target.value }));
+$('fpsLock').addEventListener('change', () => cmd('fpsLock'));
+// FPS da conta: aplica na hora (não precisa clicar em Salvar).
+$('editor').querySelector('.siteFps').addEventListener('change', (e) => {
+  const ed = $('editor');
+  ed.querySelector('.siteFpsCustom').hidden = e.target.value !== 'custom';
+  cmd('siteFps', { id: ed.dataset.id, value: e.target.value, custom: ed.querySelector('.siteFpsCustom').value || 60 });
+});
+$('editor').querySelector('.siteFpsCustom').addEventListener('change', (e) => {
+  cmd('siteFps', { id: $('editor').dataset.id, value: 'custom', custom: e.target.value });
+});
 $('fps').addEventListener('change', (e) => cmd('fps', { value: e.target.value }));
 $('restartBtn').addEventListener('click', () => {
   if (confirm('O MultiTela vai fechar e abrir de novo para aplicar o FPS. Contas e logins continuam. Continuar?')) cmd('restart');

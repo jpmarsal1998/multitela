@@ -68,9 +68,13 @@
             <option value="240">240 Hz</option>
             <option value="280">280 Hz</option>
             <option value="320">320 Hz</option>
+            <option value="custom">Personalizado…</option>
             <option value="unlimited">Sem limite</option>
           </select>
         </label>
+        <input id="fpsCustom" type="number" min="10" max="1000" step="1" placeholder="FPS (10 a 1000)" hidden>
+        <label class="check" title="Roda sem sincronia de tela e entrega exatamente o valor escolhido, qualquer que seja o monitor. Precisa reiniciar uma vez.">
+          <input type="checkbox" id="fpsLock"> Fixar FPS no valor escolhido</label>
         <span class="hint" id="fpsInfo"></span>
         <button id="restartBtn" class="primary" hidden>⟳ Reiniciar para aplicar</button>
       </div>
@@ -113,6 +117,21 @@
         </div>
         <input class="watchText" maxlength="80" placeholder="Recarregar se aparecer o texto… (ex.: Desconectado)" title="Opcional. A cada 20s o app procura esse texto na página; se achar, recarrega.">
         <label class="check"><input type="checkbox" class="autoStart"> Abrir sozinha quando o MultiTela iniciar</label>
+        <div class="row">
+          <label class="mini">FPS desta conta
+            <select class="siteFps">
+              <option value="">Igual ao geral</option>
+              <option value="30">30</option>
+              <option value="60">60</option>
+              <option value="144">144</option>
+              <option value="240">240</option>
+              <option value="280">280</option>
+              <option value="320">320</option>
+              <option value="custom">Personalizado…</option>
+            </select>
+          </label>
+          <input class="siteFpsCustom" type="number" min="10" max="1000" placeholder="FPS" hidden>
+        </div>
         <fieldset>
           <legend>Login automático</legend>
           <label class="check"><input type="checkbox" class="lAuto"> Entrar sozinho quando aparecer a tela de login</label>

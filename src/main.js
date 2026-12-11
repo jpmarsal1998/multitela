@@ -43,14 +43,25 @@ const STATE_FILE = () => path.join(app.getPath('userData'), 'estado.json');
 
 // ---------- Taxa de quadros (FPS) ----------
 // 'auto' = igual ao monitor; número = limite; 'unlimited' = sem limite.
-const FPS_CHOICES = ['auto', '60', '144', '240', '280', '320', 'unlimited'];
-// Acima da taxa do monitor o Chromium precisa rodar sem sincronia (vsync), e isso
-// só pode ser decidido ao abrir o app. Lê o arquivo salvo antes de tudo.
-function wantsUncapped(fps, monitorHz) {
-  return fps === 'unlimited' || (Number(fps) > 0 && Number(fps) > (monitorHz || 60));
+const FPS_CHOICES = ['auto', '60', '144', '240', '280', '320', 'custom', 'unlimited'];
+const clampFps = (n) => Math.max(10, Math.min(1000, Math.round(Number(n) || 0)));
+// FPS próprio de uma conta: número (ex.: '30') ou 'custom'; '' = igual ao geral.
+const siteFpsChoice = (v) => (/^\d+$/.test(String(v)) || v === 'custom' ? String(v) : '');
+// Valor numérico de uma escolha (0 = sem limitador: 'auto' ou 'unlimited').
+function fpsValue(choice, custom) {
+  if (choice === 'custom') return clampFps(custom || 60);
+  return /^\d+$/.test(String(choice)) ? Number(choice) : 0;
+}
+// Precisa rodar sem sincronia de tela (vsync)? Só dá para decidir ao abrir o app.
+//  - "Sem limite";  - algum alvo acima do monitor;  - "Fixar FPS" com algum alvo numérico.
+function wantsUncapped(d) {
+  const hz = Number(d.monitorHz) || 60;
+  const targets = [fpsValue(d.fps, d.fpsCustom), ...(Array.isArray(d.sites) ? d.sites : [])
+    .map((s) => (s && s.fps ? fpsValue(s.fps, s.fpsCustom) : 0))].filter((n) => n > 0);
+  return d.fps === 'unlimited' || targets.some((n) => n > hz) || (!!d.fpsLock && targets.length > 0);
 }
 const early = (() => { try { return JSON.parse(fs.readFileSync(STATE_FILE(), 'utf8')) || {}; } catch (_) { return {}; } })();
-const UNCAPPED = wantsUncapped(early.fps, early.monitorHz);
+const UNCAPPED = wantsUncapped(early);
 if (UNCAPPED) {
   app.commandLine.appendSwitch('disable-frame-rate-limit');
   app.commandLine.appendSwitch('disable-gpu-vsync');
@@ -115,6 +126,8 @@ function loadState() {
     rightClickFocus: data.rightClickFocus !== false, // botão direito = destacar a tela
     openAtLogin: !!data.openAtLogin,   // iniciar junto com o Windows
     fps: FPS_CHOICES.includes(String(data.fps)) ? String(data.fps) : 'auto',
+    fpsCustom: clampFps(data.fpsCustom || 75),
+    fpsLock: !!data.fpsLock,            // fixar: exato, sem depender do monitor
     monitorHz: Number(data.monitorHz) || 60,
     startHidden: !!data.startHidden,   // ...já escondido na bandeja
     sites: list.map((s) => ({
@@ -132,6 +145,8 @@ function loadState() {
       watchText: String(s.watchText || ''), // recarrega se este texto aparecer na página
       login: cleanLogin(s.login),
       autoStart: s.autoStart !== false,   // abre sozinha quando o MultiTela inicia
+      fps: siteFpsChoice(s.fps), // '' = igual ao geral
+      fpsCustom: clampFps(s.fpsCustom || 75),
       winBounds: s.winBounds || null
     }))
   };
@@ -538,7 +553,7 @@ function publicState() {
     })),
     soloId,
     uncapped: UNCAPPED,
-    needsRestart: wantsUncapped(state.fps, state.monitorHz) !== UNCAPPED,
+    needsRestart: wantsUncapped(state) !== UNCAPPED,
     running: [...views.keys()],
     crashed: [...views].filter(([, v]) => v.webContents.isCrashed()).map(([id]) => id)
   };
@@ -753,7 +768,18 @@ const commands = {
     if (!state.autoReconnect) for (const id of Object.keys(reconnect)) clearReconnect(id);
   },
   tray() { toTray(); },
-  fps({ value }) { if (FPS_CHOICES.includes(String(value))) { state.fps = String(value); broadcastFps(); } },
+  fps({ value, custom }) {
+    if (FPS_CHOICES.includes(String(value))) state.fps = String(value);
+    if (custom != null) state.fpsCustom = clampFps(custom);
+    broadcastFps();
+  },
+  fpsLock() { state.fpsLock = !state.fpsLock; broadcastFps(); },
+  siteFps({ id, value, custom }) {
+    const s = site(id); if (!s) return;
+    s.fps = siteFpsChoice(value);
+    if (custom != null) s.fpsCustom = clampFps(custom);
+    broadcastFps();
+  },
   restart() { save(); setTimeout(() => { app.relaunch(); app.exit(0); }, 400); },
   async loginNow({ id }) {
     const v = views.get(String(id));
@@ -772,15 +798,24 @@ const commands = {
   standbyAll({ value }) { for (const s of state.sites) if (s.active) s.running = !value; }
 };
 
-function targetFps() {
-  return /^\d+$/.test(state.fps) ? Number(state.fps) : 0; // 0 = sem limitador (monitor ou sem limite)
+// FPS alvo de uma conta: o dela, se tiver; senão o geral. 0 = sem limitador.
+function targetFps(s) {
+  if (s && s.fps) return fpsValue(s.fps, s.fpsCustom);
+  return fpsValue(state.fps, state.fpsCustom);
 }
-ipcMain.on('mt:fps', (e) => { e.returnValue = state ? targetFps() : 0; });
+function siteOfContents(wc) {
+  for (const [id, v] of views) if (v.webContents === wc) return site(id);
+  return null;
+}
+ipcMain.on('mt:fps', (e) => {
+  const s = state ? siteOfContents(e.sender) : null;
+  e.returnValue = state ? { fps: targetFps(s), exact: UNCAPPED } : { fps: 0, exact: false };
+});
 function broadcastFps() {
-  const n = targetFps();
-  for (const v of views.values()) {
+  for (const [id, v] of views) {
     if (v.webContents.isDestroyed()) continue;
-    for (const f of v.webContents.mainFrame.framesInSubtree) { try { f.send('mt:fps', n); } catch (_) { /* frame saiu */ } }
+    const msg = { fps: targetFps(site(id)), exact: UNCAPPED };
+    for (const f of v.webContents.mainFrame.framesInSubtree) { try { f.send('mt:fps', msg); } catch (_) { /* frame saiu */ } }
   }
 }
 

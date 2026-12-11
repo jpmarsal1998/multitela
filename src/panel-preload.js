@@ -16,10 +16,15 @@ const LIMITER = `(() => {
     const fps = window.__mtFps || 0;
     if (fps > 0 && last) {
       const min = 1000 / fps;
-      // Ainda cedo para o próximo quadro: espera o próximo ciclo do monitor.
-      if (ts - last < min - 1) { scheduled = true; raf(pump); return; }
+      const elapsed = ts - last;
+      // Ainda cedo para o próximo quadro: espera o próximo ciclo.
+      if (elapsed < min - 0.25) { scheduled = true; raf(pump); return; }
+      // Marca-passo: avança exatamente 1 intervalo, para a média bater com o alvo
+      // (ex.: 144 num monitor de 240 Hz alterna 1 e 2 ciclos e dá 144, não 120).
+      last = elapsed < 2 * min ? last + min : ts;
+    } else {
+      last = ts;
     }
-    last = ts;
     window.__mtFrames++;
     const cbs = [...queue.values()];
     queue.clear();
@@ -35,11 +40,12 @@ const LIMITER = `(() => {
   window.cancelAnimationFrame = function (id) { queue.delete(id); };
 })();`;
 
-function setFps(n) {
-  webFrame.executeJavaScript(`window.__mtFps = ${Number(n) || 0};`).catch(() => {});
+const num = (m) => Math.max(0, Number(m && typeof m === 'object' ? m.fps : m) || 0);
+function setFps(m) {
+  webFrame.executeJavaScript(`window.__mtFps = ${num(m)};`).catch(() => {});
 }
 
-let fps = 0;
-try { fps = ipcRenderer.sendSync('mt:fps'); } catch (_) { /* sem limite */ }
-webFrame.executeJavaScript(`window.__mtFps = ${Number(fps) || 0};` + LIMITER).catch(() => {});
-ipcRenderer.on('mt:fps', (_e, n) => setFps(n));
+let first = 0;
+try { first = ipcRenderer.sendSync('mt:fps'); } catch (_) { /* sem limite */ }
+webFrame.executeJavaScript(`window.__mtFps = ${num(first)};` + LIMITER).catch(() => {});
+ipcRenderer.on('mt:fps', (_e, m) => setFps(m));

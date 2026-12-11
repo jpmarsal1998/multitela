@@ -50,6 +50,9 @@ O botão **Testar IP** mostra o IP que aquela conta está usando. A senha fica c
 - **Automático** (padrão): os jogos acompanham a taxa do seu monitor (60, 144, 240 Hz…).
 - **60 / 144 / 240 / 280 / 320 Hz**: abaixo do monitor, limita os jogos e economiza CPU/placa de vídeo.
   Acima do monitor (ou **Sem limite**), o app roda sem sincronia de tela e pede para reiniciar.
+- **Personalizado…**: digite qualquer valor (10 a 1000).
+- **Fixar FPS no valor escolhido**: roda sem sincronia de tela e entrega exatamente o valor, qualquer que seja o monitor (reinicia uma vez).
+- **FPS por conta** (✎ da conta): cada conta pode ter o próprio valor (ex.: contas de fundo em 30) ou seguir o geral.
 - O FPS real de cada conta aparece ao lado da memória, e a média no rodapé.
 
 ## Segundo plano e destaque
