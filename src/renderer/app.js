@@ -94,6 +94,17 @@ function renderRail() {
   $('gameRail').replaceChildren(...out);
 }
 
+// Explica o que vai acontecer com o FPS escolhido para a conta.
+function siteFpsHint(li, choice, custom) {
+  const hz = state.monitorHz;
+  const n = choice === 'custom' ? Number(custom) || 60 : Number(choice);
+  const el = li.querySelector('.siteFpsInfo');
+  if (!el) return;
+  el.textContent = !choice ? '' :
+    n > hz && !state.fpsLock ? `Seu monitor é de ${hz} Hz: esta conta roda a ${hz} FPS (o máximo que a tela mostra). Para passar disso, marque "Fixar FPS" na aba Tela.` :
+    n > hz ? `${n} FPS sem sincronia de tela ("Fixar FPS" ligado).` : '';
+}
+
 function fillForm(li, s) {
   li.querySelector('.editName').value = s.name;
   li.querySelector('.editGame').value = s.game;
@@ -107,6 +118,7 @@ function fillForm(li, s) {
   li.querySelector('.siteFps').value = s.fps || '';
   li.querySelector('.siteFpsCustom').value = s.fpsCustom || '';
   li.querySelector('.siteFpsCustom').hidden = s.fps !== 'custom';
+  siteFpsHint(li, s.fps, s.fpsCustom);
   li.querySelector('.lAuto').checked = s.login.auto;
   li.querySelector('.lUser').value = s.login.user;
   li.querySelector('.lPass').value = '';
@@ -374,8 +386,26 @@ function renderPanes() {
   layer.replaceChildren(...out);
 }
 
+function renderAuth() {
+  const a = state.auth || { required: false, ok: true };
+  const locked = a.required && !a.ok;
+  const scr = $('authScreen');
+  if (locked && scr.hidden) {
+    scr.hidden = false;
+    if (a.user && !$('authUser').value) $('authUser').value = a.user;
+    setTimeout(() => ($('authUser').value ? $('authPass') : $('authUser')).focus(), 50);
+  }
+  if (!locked) { scr.hidden = true; $('authPass').value = ''; }
+  $('authBtn').disabled = !!a.busy;
+  $('authBtn').textContent = a.busy ? 'Entrando…' : 'Entrar';
+  $('authError').textContent = a.error || '';
+  $('accountBox').hidden = !a.required || !a.ok;
+  $('accountName').textContent = a.user ? `Conectado como ${a.user}` : '';
+}
+
 function render() {
   if (!state) return;
+  renderAuth();
   renderRail();
   renderSidebar();
   renderPanes();
@@ -490,11 +520,17 @@ $('fpsLock').addEventListener('change', () => cmd('fpsLock'));
 $('editor').querySelector('.siteFps').addEventListener('change', (e) => {
   const ed = $('editor');
   ed.querySelector('.siteFpsCustom').hidden = e.target.value !== 'custom';
+  siteFpsHint(ed, e.target.value, ed.querySelector('.siteFpsCustom').value);
   cmd('siteFps', { id: ed.dataset.id, value: e.target.value, custom: ed.querySelector('.siteFpsCustom').value || 60 });
 });
 $('editor').querySelector('.siteFpsCustom').addEventListener('change', (e) => {
   cmd('siteFps', { id: $('editor').dataset.id, value: 'custom', custom: e.target.value });
 });
+$('authForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  cmd('login', { user: $('authUser').value, pass: $('authPass').value, remember: $('authRemember').checked });
+});
+$('logoutBtn').addEventListener('click', () => cmd('logout'));
 $('perfMode').addEventListener('change', (e) => cmd('perfMode', { value: e.target.value }));
 $('fps').addEventListener('change', (e) => cmd('fps', { value: e.target.value }));
 $('restartBtn').addEventListener('click', () => {

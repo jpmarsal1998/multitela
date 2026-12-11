@@ -28,17 +28,26 @@ const LIMITER = `(() => {
   window.__mtFrames = 0;
   function pump(ts) {
     scheduled = false;
+    // Relógio real: sem sincronia de tela, o "ts" do navegador continua preso ao ritmo de
+    // 60 Hz e seguraria o jogo em 60. O jogo continua recebendo o ts normal.
+    const now = performance.now();
     const fps = window.__mtFps || 0;
     if (fps > 0 && last) {
       const min = 1000 / fps;
-      const elapsed = ts - last;
-      // Ainda cedo para o próximo quadro: espera o próximo ciclo.
-      if (elapsed < min - 0.25) { scheduled = true; raf(pump); return; }
+      const elapsed = now - last;
+      // Ainda cedo para o próximo quadro. Sem sincronia de tela o navegador chamaria
+      // de novo na hora (milhares de vezes por segundo, travando tudo): espera com timer.
+      if (elapsed < min - 0.25) {
+        scheduled = true;
+        const wait = min - elapsed;
+        if (wait > 2) setTimeout(() => raf(pump), wait - 1); else raf(pump);
+        return;
+      }
       // Marca-passo: avança exatamente 1 intervalo, para a média bater com o alvo
       // (ex.: 144 num monitor de 240 Hz alterna 1 e 2 ciclos e dá 144, não 120).
-      last = elapsed < 2 * min ? last + min : ts;
+      last = elapsed < 2 * min ? last + min : now;
     } else {
-      last = ts;
+      last = now;
     }
     window.__mtFrames++;
     const cbs = [...queue.values()];

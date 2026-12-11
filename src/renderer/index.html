@@ -7,6 +7,17 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <div id="authScreen" hidden>
+    <form id="authForm" class="authCard" autocomplete="on">
+      <div class="authBrand">MultiTela</div>
+      <p class="hint">Entre com o usuário e a senha que você recebeu.</p>
+      <input id="authUser" name="username" placeholder="Usuário" autocomplete="username" maxlength="120">
+      <input id="authPass" name="password" type="password" placeholder="Senha" autocomplete="current-password" maxlength="200">
+      <label class="check"><input type="checkbox" id="authRemember" checked> Manter conectado neste PC</label>
+      <button type="submit" class="primary" id="authBtn">Entrar</button>
+      <p id="authError" class="authError"></p>
+    </form>
+  </div>
   <nav id="rail" aria-label="Jogos">
     <button id="toggleSidebar" class="railBtn menu" title="Recolher/abrir a lista de contas">☰</button>
     <div id="gameRail" class="railList"></div>
@@ -106,6 +117,10 @@
         <button id="allStandby" title="Todos em espera (0 MB)">⏸ Espera todos</button>
       </div>
 
+      <div class="accountBox" id="accountBox" hidden>
+        <span id="accountName"></span>
+        <button id="logoutBtn" title="Sair desta conta do MultiTela">Sair</button>
+      </div>
       </section>
 
       <section id="editor" class="tab scroll" hidden>
@@ -141,6 +156,7 @@
           </label>
           <input class="siteFpsCustom" type="number" min="10" max="1000" placeholder="FPS" hidden>
         </div>
+        <p class="hint siteFpsInfo"></p>
         <fieldset>
           <legend>Login automático</legend>
           <label class="check"><input type="checkbox" class="lAuto"> Entrar sozinho quando aparecer a tela de login</label>

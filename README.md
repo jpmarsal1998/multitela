@@ -19,6 +19,13 @@ Vários jogos e contas lado a lado, cada conta com **login e cookies isolados**,
   proxy, Testar IP, Destacar, Limpar login e Excluir.
 - Duplo clique no nome do jogo renomeia o grupo.
 
+## Login do MultiTela (para passar a amigos)
+- Com o Supabase configurado (veja **CONFIGURAR-LOGIN.md**), o app só abre com usuário e senha.
+- Você cria, bloqueia e apaga usuários pelo site do Supabase, sem versão nova.
+- **Manter conectado**: entra sozinho nas próximas vezes. A senha não fica salva, só um código de sessão criptografado.
+- **Sair**: aba Tela, embaixo.
+- As contas dos jogos ficam só no PC de cada um: o instalador sai limpo.
+
 ## Jogos separados (barra de jogos, à esquerda)
 - Cada jogo ganha um botão com o ícone do site; o número verde mostra quantas contas estão jogando.
 - Clicar num jogo mostra **só as telas daquele jogo**. Os outros jogos **continuam rodando** escondidos.
@@ -75,7 +82,7 @@ O botão **Testar IP** mostra o IP que aquela conta está usando. A senha fica c
   Acima do monitor (ou **Sem limite**), o app roda sem sincronia de tela e pede para reiniciar.
 - **Personalizado…**: digite qualquer valor (10 a 1000).
 - **Fixar FPS no valor escolhido**: roda sem sincronia de tela e entrega exatamente o valor, qualquer que seja o monitor (reinicia uma vez).
-- **FPS por conta** (✎ da conta): cada conta pode ter o próprio valor (ex.: contas de fundo em 30) ou seguir o geral.
+- **FPS por conta** (✎ da conta): cada conta pode ter o próprio valor (ex.: contas de fundo em 30) ou seguir o geral. Acima do monitor, a conta roda na taxa do monitor (o máximo que a tela mostra), sem afetar as outras; para passar disso marque **Fixar FPS**.
 - O FPS real de cada conta aparece ao lado da memória, e a média no rodapé.
 - **CPU**: cada quadro custa CPU. 90 FPS gasta ~50% mais que 60. Para gastar menos, use 60 e deixe as contas de fundo em 30.
 

@@ -5,6 +5,7 @@ const {
 const path = require('path');
 const updater = require('./updater');
 const autologin = require('./autologin');
+const auth = require('./auth');
 const fs = require('fs');
 
 const DISABLED_FEATURES = [
@@ -47,12 +48,14 @@ function fpsValue(choice, custom) {
   return /^\d+$/.test(String(choice)) ? Number(choice) : 0;
 }
 // Precisa rodar sem sincronia de tela (vsync)? Só dá para decidir ao abrir o app.
-//  - "Sem limite";  - algum alvo acima do monitor;  - "Fixar FPS" com algum alvo numérico.
+//  - "Sem limite";  - FPS geral acima do monitor;  - "Fixar FPS" com algum alvo numérico.
 function wantsUncapped(d) {
   const hz = Number(d.monitorHz) || 60;
   const targets = [fpsValue(d.fps, d.fpsCustom), ...(Array.isArray(d.sites) ? d.sites : [])
     .map((s) => (s && s.fps ? fpsValue(s.fps, s.fpsCustom) : 0))].filter((n) => n > 0);
-  return d.fps === 'unlimited' || targets.some((n) => n > hz) || (!!d.fpsLock && targets.length > 0);
+  // Conta individual acima do monitor NÃO desliga a sincronia do app inteiro (isso fazia
+  // as outras contas e a interface travarem): ela só roda na taxa do monitor.
+  return d.fps === 'unlimited' || fpsValue(d.fps, d.fpsCustom) > hz || (!!d.fpsLock && targets.length > 0);
 }
 const early = (() => { try { return JSON.parse(fs.readFileSync(STATE_FILE(), 'utf8')) || {}; } catch (_) { return {}; } })();
 const UNCAPPED = wantsUncapped(early);
@@ -483,6 +486,15 @@ function focusToggle(id) {
 
 function syncViews() {
   if (!win) return;
+  // Sem login liberado: nenhum jogo roda e a tela de entrada aparece.
+  if (!auth.state().ok) {
+    for (const id of [...views.keys()]) destroyView(id);
+    for (const id of [...childWins.keys()]) closeChildWin(id);
+    soloId = null;
+    win.webContents.send('panes', { mode: state.layout, barH: 0, panes: [] });
+    sendState();
+    return;
+  }
   for (const s of state.sites) {
     const shouldRun = s.active && s.running && !!s.url;
     if (shouldRun && !views.has(s.id)) createView(s);
@@ -504,9 +516,13 @@ function syncViews() {
 }
 
 let shownNow = new Set(); // ids na tela agora
-function parkOffscreen(v) {
+// size: tamanho que o painel vai ter quando voltar para a tela. Manter o mesmo tamanho
+// escondido evita que o jogo refaça a tela inteira (mini travada) ao trocar de jogo.
+function parkOffscreen(v, size) {
   const b = v.getBounds();
-  v.setBounds({ x: -20000, y: 0, width: Math.max(320, b.width), height: Math.max(240, b.height) });
+  const width = Math.max(320, size ? size.width : b.width), height = Math.max(240, size ? size.height : b.height);
+  if (b.x === -20000 && b.width === width && b.height === height) return;
+  v.setBounds({ x: -20000, y: 0, width, height });
   v.setVisible(true);
 }
 
@@ -561,6 +577,25 @@ function gridCells(area, n, colsWanted) {
   }));
 }
 
+// Posição de cada conta na grade/destaque (sem mexer em nada).
+function placeAll(list, area, barH) {
+  let shown = list, cells;
+  if (state.layout === 'destaque' && shown.length > 1) {
+    const featured = shown.find((s) => s.id === state.featuredId) || shown[0];
+    shown = [featured, ...shown.filter((s) => s !== featured)];
+    const bigW = Math.round(area.w * 0.72);
+    const others = shown.length - 1;
+    cells = [
+      ...gridCells({ x: area.x, y: area.y, w: bigW, h: area.h }, 1, 1),
+      ...gridCells({ x: area.x + bigW, y: area.y, w: area.w - bigW, h: area.h }, others, others > 4 ? 2 : 1)
+    ];
+  } else {
+    cells = gridCells(area, shown.length, state.columns);
+  }
+  const rects = cells.map((c) => aspectFit({ x: c.x, y: c.y + barH, w: c.w, h: c.h - barH }));
+  return { list: shown, rects };
+}
+
 function layout() {
   if (!win) return;
   const { width, height } = win.getContentBounds();
@@ -595,27 +630,16 @@ function layout() {
     return;
   }
 
-  let cells;
-  if (state.layout === 'destaque' && shown.length > 1) {
-    const featured = shown.find((s) => s.id === state.featuredId) || shown[0];
-    shown = [featured, ...shown.filter((s) => s !== featured)];
-    const bigW = Math.round(area.w * 0.72);
-    const others = shown.length - 1;
-    cells = [
-      ...gridCells({ x: area.x, y: area.y, w: bigW, h: area.h }, 1, 1),
-      ...gridCells({ x: area.x + bigW, y: area.y, w: area.w - bigW, h: area.h }, others, others > 4 ? 2 : 1)
-    ];
-  } else {
-    cells = gridCells(area, shown.length, state.columns);
-  }
+  const placed = placeAll(shown, area, barH);
+  shown = placed.list;
 
   shown.forEach((s, i) => {
-    const c = cells[i];
-    const r = aspectFit({ x: c.x, y: c.y + barH, w: c.w, h: c.h - barH });
+    const r = placed.rects[i];
     const v = views.get(s.id);
     if (v) {
       attach(v, win);
-      v.setBounds(r);
+      const b = v.getBounds();
+      if (b.x !== r.x || b.y !== r.y || b.width !== r.width || b.height !== r.height) v.setBounds(r);
       v.setVisible(true);
       autoFit(s, v);
     }
@@ -628,6 +652,16 @@ function layout() {
   // Minimizados / escondidos pelo modo "expandir" continuam rodando em segundo plano:
   // a página vai para fora da área visível (não é escondida), então o jogo não pausa.
   const shownIds = new Set(shown.map((s) => s.id));
+  // Tamanho de cada conta dos outros jogos quando o jogo dela estiver na tela.
+  const future = new Map();
+  if (!soloId && currentGame()) {
+    for (const g of new Set(state.sites.map((x) => x.game))) {
+      if (g === currentGame()) continue;
+      const list = state.sites.filter((x) => x.game === g && x.active && x.url && !x.minimized);
+      const p = placeAll(list, area, barH);
+      p.list.forEach((x, i) => future.set(x.id, p.rects[i]));
+    }
+  }
   // Também vale para quem nunca apareceu (ex.: jogo de outra aba da barra de jogos):
   // precisa estar preso à janela para o jogo rodar.
   for (const [id, v] of views) {
@@ -637,12 +671,16 @@ function layout() {
       // janela uma vez. Entra por baixo dos outros painéis por um instante e sai.
       win.contentView.addChildView(v, 0);
       v.host = win;
-      v.setBounds({ x: area.x, y: area.y, width: Math.max(320, area.w), height: Math.max(240, area.h) });
+      const f = future.get(id);
+      v.setBounds(f ? { ...f, x: area.x, y: area.y } : { x: area.x, y: area.y, width: Math.max(320, area.w), height: Math.max(240, area.h) });
       v.setVisible(true);
-      setTimeout(() => { if (v.host === win && !shownNow.has(id)) parkOffscreen(v); }, 1500);
+      if (f) autoFit(site(id), v);
+      setTimeout(() => { if (v.host === win && !shownNow.has(id)) parkOffscreen(v, future.get(id)); }, 1500);
       continue;
     }
-    parkOffscreen(v);
+    const f = future.get(id);
+    parkOffscreen(v, f);
+    if (f) autoFit(site(id), v);
   }
   shownNow = shownIds;
   win.webContents.send('panes', { mode: state.layout, barH, panes });
@@ -658,6 +696,7 @@ function publicState() {
       ip: lastIp[s.id] || '', reconnect: reconnect[s.id]?.label || '', loginStatus: loginStatus[s.id] || ''
     })),
     soloId,
+    auth: auth.state(),
     uncapped: UNCAPPED,
     needsRestart: wantsUncapped(state) !== UNCAPPED || (state.perfMode !== 'ram') !== PERF,
     running: [...views.keys()],
@@ -763,6 +802,8 @@ function normalizeUrl(text) {
 function showGameOf(s) { if (s && currentGame() && s.game !== currentGame()) state.viewGame = s.game; }
 
 const commands = {
+  async login({ user, pass, remember }) { await auth.signIn(user, pass, remember); },
+  async logout() { await auth.signOut(); },
   add({ name, url, game }) {
     const u = normalizeUrl(url);
     try { new URL(u); } catch (_) { return; }
@@ -925,7 +966,12 @@ function wantsLimit(s) {
   return choice !== 'auto' || UNCAPPED;
 }
 function targetFps(s) {
-  const n = s && s.fps ? fpsValue(s.fps, s.fpsCustom) : fpsValue(state.fps, state.fpsCustom);
+  const choice = s && s.fps ? s.fps : state.fps;
+  const hz = Number(state.monitorHz) || 60;
+  let n = s && s.fps ? fpsValue(s.fps, s.fpsCustom) : fpsValue(state.fps, state.fpsCustom);
+  // Sem sincronia de tela (alguma conta acima do monitor), quem está no Automático
+  // continua na taxa do monitor. Só "Sem limite" fica sem limite.
+  if (UNCAPPED && !n && choice !== 'unlimited') n = hz;
   // Com sincronia de tela, alvo >= monitor = o próprio monitor já limita; segurar quadros
   // só derrubaria para a metade quando um quadro chega um pouco adiantado.
   return !UNCAPPED && n >= (Number(state.monitorHz) || 60) ? 0 : n;
@@ -947,8 +993,10 @@ function broadcastFps() {
   }
 }
 
+const OPEN_WHEN_LOCKED = new Set(['login', 'checkUpdate', 'installUpdate']);
 ipcMain.handle('cmd', async (_e, name, args = {}) => {
   if (!Object.hasOwn(commands, name)) return;
+  if (!auth.state().ok && !OPEN_WHEN_LOCKED.has(name)) return;
   await commands[name](args || {});
   save();
   syncViews();
@@ -968,10 +1016,16 @@ app.whenReady().then(async () => {
   // Autoinicialização: contas marcadas abrem sozinhas; as outras começam em espera.
   for (const s of state.sites) s.running = s.autoStart;
   await Promise.all(state.sites.map((s) => applyProxy(s).catch(() => {})));
+  // Login: se já estava logado (e o servidor confirma), abre direto.
+  auth.start(() => {
+    // Sessão caiu com o app na bandeja: mostra a tela de entrada.
+    if (!auth.state().ok && win && !win.isVisible()) fromTray();
+    syncViews();
+  });
   createWindow();
   updater.start(() => win);
   applyLoginItem();
   // Aberto pelo Windows com "iniciar escondido": vai direto para a bandeja.
-  if (process.argv.includes('--oculto')) win.webContents.once('did-finish-load', () => toTray());
+  if (process.argv.includes('--oculto') && auth.state().ok) win.webContents.once('did-finish-load', () => toTray());
 });
 app.on('window-all-closed', () => app.quit());

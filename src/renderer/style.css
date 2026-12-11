@@ -148,3 +148,18 @@ details input { margin-bottom: 4px; }
 .fpsBox { display: flex; flex-direction: column; gap: 4px; }
 .fpsBox label { display: flex; flex-direction: column; gap: 2px; color: #a8adbb; font-size: 11px; }
 .fpsBox select { padding: 4px 6px; }
+
+/* ---------- Tela de entrada (login do MultiTela) ---------- */
+#authScreen { position: fixed; inset: 0; z-index: 50; background: radial-gradient(circle at 50% 30%, #1d2533, #0f1115 70%);
+  display: flex; align-items: center; justify-content: center; }
+#authScreen[hidden] { display: none; }
+.authCard { width: 320px; display: flex; flex-direction: column; gap: 9px; padding: 26px 24px;
+  background: #1b1e25; border: 1px solid #2a2e38; border-radius: 12px; box-shadow: 0 12px 40px #0008; }
+.authBrand { font-size: 24px; font-weight: 700; color: #7cc4ff; text-align: center; }
+.authCard .hint { text-align: center; margin: 0 0 4px; }
+.authCard input:not([type=checkbox]) { padding: 8px 10px; }
+.authCard button { padding: 8px; }
+.authError { color: #ff8a8a; min-height: 16px; margin: 0; font-size: 12px; text-align: center; }
+.accountBox { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding-top: 8px; border-top: 1px solid #2a2e38; color: #a8adbb; }
+.accountBox span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.accountBox[hidden] { display: none; }
