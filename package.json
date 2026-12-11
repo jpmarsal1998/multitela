@@ -1,6 +1,6 @@
 {
   "name": "multitela",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "description": "Vários painéis de navegador lado a lado, cada um com sessão isolada, sem limite de telas",
   "main": "src/main.js",
   "author": "MultiTela",
@@ -49,8 +49,8 @@
     ]
   },
   "devDependencies": {
-    "electron": "^33.2.0",
-    "electron-builder": "^25.1.8"
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
   },
   "dependencies": {
     "electron-updater": "^6.8.11"

@@ -198,6 +198,7 @@ function renderSidebar() {
     n === hz ? `${n} FPS, igual ao monitor.` :
     `${n} FPS: acima do monitor, roda sem sincronia de tela.`);
   $('restartBtn').hidden = !state.needsRestart;
+  if (document.activeElement !== $('perfMode')) $('perfMode').value = state.perfMode;
   $('startHidden').checked = state.startHidden;
   $('startHidden').disabled = !state.openAtLogin;
   $('columns').value = String(state.columns);
@@ -494,6 +495,7 @@ $('editor').querySelector('.siteFps').addEventListener('change', (e) => {
 $('editor').querySelector('.siteFpsCustom').addEventListener('change', (e) => {
   cmd('siteFps', { id: $('editor').dataset.id, value: 'custom', custom: e.target.value });
 });
+$('perfMode').addEventListener('change', (e) => cmd('perfMode', { value: e.target.value }));
 $('fps').addEventListener('change', (e) => cmd('fps', { value: e.target.value }));
 $('restartBtn').addEventListener('click', () => {
   if (confirm('O MultiTela vai fechar e abrir de novo para aplicar o FPS. Contas e logins continuam. Continuar?')) cmd('restart');

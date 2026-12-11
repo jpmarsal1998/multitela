@@ -7,18 +7,12 @@ const updater = require('./updater');
 const autologin = require('./autologin');
 const fs = require('fs');
 
-// ---------- Economia de memória (valem para o app inteiro) ----------
-// Sem isolamento extra por site: iframes de anúncios/terceiros não ganham processo próprio.
-app.commandLine.appendSwitch('disable-site-isolation-trials');
-// JavaScript das páginas prioriza gastar menos memória.
-app.commandLine.appendSwitch('js-flags', '--optimize-for-size --max-semi-space-size=2');
-app.commandLine.appendSwitch('disable-features', [
-  'SpareRendererForSitePerProcess', // não deixa um processo "reserva" ocioso na memória
+const DISABLED_FEATURES = [
   'BackForwardCache',               // não guarda páginas antigas na memória
   'MediaSessionService',
   'HardwareMediaKeyHandling',
   'CalculateNativeWinOcclusion'
-].join(','));
+];
 // Jogos continuam rodando com tudo minimizado, escondido na bandeja ou atrás de outras janelas.
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
@@ -64,6 +58,19 @@ function wantsUncapped(d) {
 }
 const early = (() => { try { return JSON.parse(fs.readFileSync(STATE_FILE(), 'utf8')) || {}; } catch (_) { return {}; } })();
 const UNCAPPED = wantsUncapped(early);
+// Modo de desempenho (padrão): troca RAM por CPU. Decidido ao abrir o app.
+//  - JavaScript com memória "jovem" maior: menos coletas de lixo por segundo;
+//  - cada site/iframe no próprio processo: espalha o trabalho pelos núcleos.
+// "Economizar RAM" faz o contrário (para PCs com pouca memória).
+const PERF = early.perfMode !== 'ram';
+if (PERF) {
+  app.commandLine.appendSwitch('js-flags', '--max-semi-space-size=32');
+} else {
+  app.commandLine.appendSwitch('disable-site-isolation-trials');
+  app.commandLine.appendSwitch('js-flags', '--optimize-for-size --max-semi-space-size=2');
+  DISABLED_FEATURES.push('SpareRendererForSitePerProcess'); // sem processo "reserva" ocioso
+}
+app.commandLine.appendSwitch('disable-features', DISABLED_FEATURES.join(','));
 if (UNCAPPED) {
   app.commandLine.appendSwitch('disable-frame-rate-limit');
   app.commandLine.appendSwitch('disable-gpu-vsync');
@@ -146,6 +153,7 @@ function loadState() {
     fpsLock: !!data.fpsLock,            // fixar: exato, sem depender do monitor
     monitorHz: Number(data.monitorHz) || 60,
     startHidden: !!data.startHidden,   // ...já escondido na bandeja
+    perfMode: data.perfMode === 'ram' ? 'ram' : 'cpu', // cpu = desempenho (mais RAM)
     // Jogo mostrado na tela ('' = todos juntos). Os outros continuam rodando escondidos.
     viewGame: typeof data.viewGame === 'string' ? data.viewGame : (list[0] ? String(list[0].game || gameFromUrl(list[0].url)) : ''),
     gameIcons: cleanIcons(data.gameIcons),
@@ -630,7 +638,7 @@ function publicState() {
     })),
     soloId,
     uncapped: UNCAPPED,
-    needsRestart: wantsUncapped(state) !== UNCAPPED,
+    needsRestart: wantsUncapped(state) !== UNCAPPED || (state.perfMode !== 'ram') !== PERF,
     running: [...views.keys()],
     crashed: [...views].filter(([, v]) => v.webContents.isCrashed()).map(([id]) => id)
   };
@@ -863,6 +871,7 @@ const commands = {
     if (custom != null) state.fpsCustom = clampFps(custom);
     broadcastFps();
   },
+  perfMode({ value }) { state.perfMode = value === 'ram' ? 'ram' : 'cpu'; },
   fpsLock() { state.fpsLock = !state.fpsLock; broadcastFps(); },
   siteFps({ id, value, custom }) {
     const s = site(id); if (!s) return;

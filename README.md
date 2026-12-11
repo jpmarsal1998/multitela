@@ -29,6 +29,12 @@ Vários jogos e contas lado a lado, cada conta com **login e cookies isolados**,
 - No FPS **Automático** o app não mexe em nada dentro da página, e as páginas de verificação nunca são tocadas.
 - Se a verificação falhar com um FPS escolhido (60, 144...), deixe aquele jogo em **Automático** (✎ → FPS desta conta), faça a verificação e volte.
 - Proxy ruim ou de datacenter também faz a verificação falhar: teste sem proxy.
+- Desde a 1.8.0 o app usa um Chrome atual (a Cloudflare recusa navegadores desatualizados).
+
+## Modo de desempenho (aba Tela)
+- **⚡ Desempenho** (padrão): usa mais RAM (~35 MB a mais por tela) para o JavaScript dos jogos limpar a memória com menos frequência e cada site rodar no próprio processo, espalhado pelos núcleos do processador.
+- **🪶 Economizar RAM**: para PCs com pouca memória.
+- Trocar o modo pede para reiniciar o app.
 
 ## Login automático e autoinicialização (✎ de cada conta)
 - **Login automático**: guarde usuário e senha da conta e marque "Entrar sozinho". Quando a tela de login

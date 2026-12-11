@@ -79,6 +79,12 @@
         <label class="check" title="Roda sem sincronia de tela e entrega exatamente o valor escolhido, qualquer que seja o monitor. Precisa reiniciar uma vez.">
           <input type="checkbox" id="fpsLock"> Fixar FPS no valor escolhido</label>
         <span class="hint" id="fpsInfo"></span>
+        <label class="mini" title="Desempenho usa mais memória para gastar menos CPU. Precisa reiniciar.">Modo
+          <select id="perfMode">
+            <option value="cpu">⚡ Desempenho (usa mais RAM)</option>
+            <option value="ram">🪶 Economizar RAM (usa mais CPU)</option>
+          </select>
+        </label>
         <button id="restartBtn" class="primary" hidden>⟳ Reiniciar para aplicar</button>
       </div>
       <div class="row">
