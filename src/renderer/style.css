@@ -130,3 +130,6 @@ details[open] { display: flex; }
 details summary { cursor: pointer; margin-bottom: 4px; }
 details input { margin-bottom: 4px; }
 .lStatus { margin: 0; }
+.fpsBox { display: flex; flex-direction: column; gap: 4px; }
+.fpsBox label { display: flex; flex-direction: column; gap: 2px; color: #a8adbb; font-size: 11px; }
+.fpsBox select { padding: 4px 6px; }

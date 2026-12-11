@@ -93,7 +93,9 @@ function renderItem(s) {
   li.querySelector('.ipinfo').textContent = ip;
   li.querySelector('.ipinfo').title = ip;
   const mb = memory.perSite[s.id];
-  li.querySelector('.mem').textContent = state.running.includes(s.id) && mb ? mb + ' MB' : (s.running ? '' : '0 MB');
+  const fps = memory.fps?.[s.id];
+  li.querySelector('.mem').textContent = state.running.includes(s.id) && mb
+    ? mb + ' MB' + (fps ? ` · ${fps} fps` : '') : (s.running ? '' : '0 MB');
   li.classList.toggle('editing', editingId === s.id);
   return li;
 }
@@ -120,6 +122,16 @@ function renderSidebar() {
   $('sidebar').classList.toggle('closed', !state.sidebarOpen || !!state.soloId);
   $('rightClickFocus').checked = state.rightClickFocus;
   $('openAtLogin').checked = state.openAtLogin;
+  if (document.activeElement !== $('fps')) $('fps').value = state.fps;
+  const hz = state.monitorHz;
+  const n = Number(state.fps);
+  $('fpsInfo').textContent = `Seu monitor: ${hz} Hz. ` + (
+    state.fps === 'auto' ? 'Os jogos acompanham o monitor.' :
+    state.fps === 'unlimited' ? 'Sem limite: usa bem mais CPU e placa de vídeo.' :
+    n < hz ? `Limitado a ${n} FPS (economiza CPU/placa de vídeo).` :
+    n === hz ? `${n} FPS, igual ao monitor.` :
+    `${n} FPS: acima do monitor, roda sem sincronia de tela.`);
+  $('restartBtn').hidden = !state.needsRestart;
   $('startHidden').checked = state.startHidden;
   $('startHidden').disabled = !state.openAtLogin;
   $('columns').value = String(state.columns);
@@ -203,6 +215,8 @@ function renderStats() {
   const n = memory.panels ?? state.running.length;
   parts.push(`${n} ${n === 1 ? 'painel' : 'painéis'}`);
   if (memory.total) parts.push(`${memory.total} MB`);
+  const f = Object.values(memory.fps || {}).filter((x) => x > 0);
+  if (f.length) parts.push(`FPS ${Math.round(f.reduce((a, b) => a + b, 0) / f.length)}`);
   $('stats').textContent = parts.join(' · ');
 }
 function renderUpdate() {
@@ -399,6 +413,10 @@ $('borderless').addEventListener('change', () => cmd('borderless'));
 $('autoReconnect').addEventListener('change', () => cmd('autoReconnect'));
 $('rightClickFocus').addEventListener('change', () => cmd('rightClickFocus'));
 $('openAtLogin').addEventListener('change', () => cmd('openAtLogin'));
+$('fps').addEventListener('change', (e) => cmd('fps', { value: e.target.value }));
+$('restartBtn').addEventListener('click', () => {
+  if (confirm('O MultiTela vai fechar e abrir de novo para aplicar o FPS. Contas e logins continuam. Continuar?')) cmd('restart');
+});
 $('startHidden').addEventListener('change', () => cmd('startHidden'));
 // Botão direito na barra de um painel (ou na tela "em espera") também destaca.
 $('panesLayer').addEventListener('contextmenu', async (e) => {

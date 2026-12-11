@@ -41,6 +41,21 @@ const LAYOUTS = ['grade', 'destaque', 'janelas'];
 // ---------- Estado salvo ----------
 const STATE_FILE = () => path.join(app.getPath('userData'), 'estado.json');
 
+// ---------- Taxa de quadros (FPS) ----------
+// 'auto' = igual ao monitor; número = limite; 'unlimited' = sem limite.
+const FPS_CHOICES = ['auto', '60', '144', '240', '280', '320', 'unlimited'];
+// Acima da taxa do monitor o Chromium precisa rodar sem sincronia (vsync), e isso
+// só pode ser decidido ao abrir o app. Lê o arquivo salvo antes de tudo.
+function wantsUncapped(fps, monitorHz) {
+  return fps === 'unlimited' || (Number(fps) > 0 && Number(fps) > (monitorHz || 60));
+}
+const early = (() => { try { return JSON.parse(fs.readFileSync(STATE_FILE(), 'utf8')) || {}; } catch (_) { return {}; } })();
+const UNCAPPED = wantsUncapped(early.fps, early.monitorHz);
+if (UNCAPPED) {
+  app.commandLine.appendSwitch('disable-frame-rate-limit');
+  app.commandLine.appendSwitch('disable-gpu-vsync');
+}
+
 function encrypt(text) {
   if (!text) return '';
   if (safeStorage.isEncryptionAvailable()) return 'enc:' + safeStorage.encryptString(text).toString('base64');
@@ -99,6 +114,8 @@ function loadState() {
     autoReconnect: data.autoReconnect !== false,
     rightClickFocus: data.rightClickFocus !== false, // botão direito = destacar a tela
     openAtLogin: !!data.openAtLogin,   // iniciar junto com o Windows
+    fps: FPS_CHOICES.includes(String(data.fps)) ? String(data.fps) : 'auto',
+    monitorHz: Number(data.monitorHz) || 60,
     startHidden: !!data.startHidden,   // ...já escondido na bandeja
     sites: list.map((s) => ({
       id: String(s.id),
@@ -278,7 +295,9 @@ function createView(s) {
       nodeIntegration: false,
       sandbox: true,
       spellcheck: false,          // corretor ortográfico gasta memória à toa
-      backgroundThrottling: false // jogos continuam rodando com a janela minimizada
+      backgroundThrottling: false, // jogos continuam rodando com a janela minimizada
+      preload: path.join(__dirname, 'panel-preload.js'), // limite de FPS + contador
+      nodeIntegrationInSubFrames: true // o limite de FPS vale também para jogos em iframe
     }
   });
   view.setBackgroundColor('#0f1115');
@@ -518,6 +537,8 @@ function publicState() {
       ip: lastIp[s.id] || '', reconnect: reconnect[s.id]?.label || '', loginStatus: loginStatus[s.id] || ''
     })),
     soloId,
+    uncapped: UNCAPPED,
+    needsRestart: wantsUncapped(state.fps, state.monitorHz) !== UNCAPPED,
     running: [...views.keys()],
     crashed: [...views].filter(([, v]) => v.webContents.isCrashed()).map(([id]) => id)
   };
@@ -571,6 +592,25 @@ function fromTray() {
 }
 app.on('second-instance', () => { if (win) { fromTray(); if (win.isMinimized()) win.restore(); } });
 
+// ---------- FPS real de cada conta (quadros contados na página) ----------
+const frameSamples = {}; // id -> { frames, t }
+const fpsNow = {};       // id -> fps medido
+function measureFps() {
+  for (const [id, v] of views) {
+    const wc = v.webContents;
+    if (wc.isDestroyed() || wc.isLoadingMainFrame()) continue;
+    // O jogo pode estar dentro de um iframe: usa o frame que mais desenhou.
+    Promise.all(wc.mainFrame.framesInSubtree.map((f) => f.executeJavaScript('window.__mtFrames|0').catch(() => 0)))
+      .then((list) => Math.max(0, ...list)).then((frames) => {
+      const t = Date.now(), prev = frameSamples[id];
+      frameSamples[id] = { frames, t };
+      if (prev && frames >= prev.frames && t > prev.t) fpsNow[id] = Math.round((frames - prev.frames) * 1000 / (t - prev.t));
+    }).catch(() => {});
+  }
+  for (const id of Object.keys(fpsNow)) if (!views.has(id)) { delete fpsNow[id]; delete frameSamples[id]; }
+  return { ...fpsNow };
+}
+
 // ---------- Uso de memória por painel ----------
 setInterval(() => {
   if (!win || win.isMinimized() || !win.isVisible()) return;
@@ -585,7 +625,8 @@ setInterval(() => {
   }
   const total = Math.round(metrics.reduce((a, m) => a + mem(m), 0) / 1024);
   const cpu = Math.round(metrics.reduce((a, m) => a + (m.cpu?.percentCPUUsage || 0), 0) * 10) / 10;
-  win.webContents.send('memory', { perSite, total, cpu, panels: views.size });
+  const fpsSite = measureFps();
+  win.webContents.send('memory', { perSite, total, cpu, panels: views.size, fps: fpsSite });
 }, 3000);
 
 // ---------- Comandos vindos da interface ----------
@@ -712,6 +753,8 @@ const commands = {
     if (!state.autoReconnect) for (const id of Object.keys(reconnect)) clearReconnect(id);
   },
   tray() { toTray(); },
+  fps({ value }) { if (FPS_CHOICES.includes(String(value))) { state.fps = String(value); broadcastFps(); } },
+  restart() { save(); setTimeout(() => { app.relaunch(); app.exit(0); }, 400); },
   async loginNow({ id }) {
     const v = views.get(String(id));
     if (!v) { loginStatus[String(id)] = 'Abra o jogo primeiro'; return; }
@@ -729,6 +772,18 @@ const commands = {
   standbyAll({ value }) { for (const s of state.sites) if (s.active) s.running = !value; }
 };
 
+function targetFps() {
+  return /^\d+$/.test(state.fps) ? Number(state.fps) : 0; // 0 = sem limitador (monitor ou sem limite)
+}
+ipcMain.on('mt:fps', (e) => { e.returnValue = state ? targetFps() : 0; });
+function broadcastFps() {
+  const n = targetFps();
+  for (const v of views.values()) {
+    if (v.webContents.isDestroyed()) continue;
+    for (const f of v.webContents.mainFrame.framesInSubtree) { try { f.send('mt:fps', n); } catch (_) { /* frame saiu */ } }
+  }
+}
+
 ipcMain.handle('cmd', async (_e, name, args = {}) => {
   if (!Object.hasOwn(commands, name)) return;
   await commands[name](args || {});
@@ -744,6 +799,9 @@ function applyLoginItem() {
 Menu.setApplicationMenu(null);
 app.whenReady().then(async () => {
   state = loadState();
+  const { screen } = require('electron');
+  const hz = Math.max(...screen.getAllDisplays().map((d) => Math.round(d.displayFrequency || 0)), 0);
+  if (hz >= 30) state.monitorHz = hz;
   // Autoinicialização: contas marcadas abrem sozinhas; as outras começam em espera.
   for (const s of state.sites) s.running = s.autoStart;
   await Promise.all(state.sites.map((s) => applyProxy(s).catch(() => {})));

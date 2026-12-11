@@ -46,6 +46,12 @@ Opcional: em ✎, "Recarregar se aparecer o texto…" (ex.: `Desconectado`). O a
 Em ✎ → Proxy: HTTP/HTTPS (com usuário e senha) ou SOCKS5 (sem senha).
 O botão **Testar IP** mostra o IP que aquela conta está usando. A senha fica criptografada pelo Windows.
 
+## Taxa de quadros (aba Tela)
+- **Automático** (padrão): os jogos acompanham a taxa do seu monitor (60, 144, 240 Hz…).
+- **60 / 144 / 240 / 280 / 320 Hz**: abaixo do monitor, limita os jogos e economiza CPU/placa de vídeo.
+  Acima do monitor (ou **Sem limite**), o app roda sem sincronia de tela e pede para reiniciar.
+- O FPS real de cada conta aparece ao lado da memória, e a média no rodapé.
+
 ## Segundo plano e destaque
 - Minimizar uma conta, ir para a **Bandeja** ou minimizar o Windows não pausa os jogos.
 - **Botão direito numa tela**: ela ocupa a tela toda. Botão direito de novo ou **Esc**: volta.
