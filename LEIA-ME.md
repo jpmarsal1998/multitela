@@ -39,7 +39,8 @@ Vários jogos e contas lado a lado, cada conta com **login e cookies isolados**,
 ## Entrar com Google / Facebook / Discord
 - O botão do jogo abre uma janelinha de login; ao terminar ela fecha e o jogo já entra logado.
 - Cada conta tem a própria sessão: dá para usar um Google diferente em cada conta.
-- Se o Google mostrar "Este navegador ou app pode não ser seguro", ele está recusando apps de jogos de propósito: use login por e-mail/senha do jogo, se houver.
+- A janela de login é um navegador limpo (sem nenhum script do app), só com a sessão da conta.
+- Se o Google mostrar "Não foi possível fazer o login", clique em **Tentar novamente**; se continuar, feche a janelinha e clique de novo no botão do jogo.
 
 ## Login automático e autoinicialização (✎ de cada conta)
 - **Login automático**: guarde usuário e senha da conta e marque "Entrar sozinho". Quando a tela de login

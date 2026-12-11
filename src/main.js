@@ -17,10 +17,8 @@ const DISABLED_FEATURES = [
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
-// Alguns sites bloqueiam o identificador "Electron" no user-agent.
-app.userAgentFallback = app.userAgentFallback
-  .replace(/\s?Electron\/[\d.]+/, '')
-  .replace(/\s?multitela\/[\d.]+/i, '');
+// O app se identifica como é (Chrome + Electron), igual a um navegador comum baseado em Chrome:
+// o Google e a Cloudflare desconfiam quando o nome do navegador não bate com o resto.
 
 if (!app.requestSingleInstanceLock()) app.quit();
 
@@ -349,6 +347,20 @@ async function saveGameIcon(id, icons) {
   iconBusy.delete(s.game);
 }
 
+// Janela de login (Google, Discord...): navegador limpo, só com a sessão da conta.
+// Sem scripts do app, sem limitador de FPS, sem acesso a iframes.
+function popupOptions(ses) {
+  return {
+    parent: win || undefined, width: 540, height: 760, minWidth: 420, minHeight: 500,
+    title: 'Entrar', autoHideMenuBar: true, backgroundColor: '#ffffff', icon: ICON,
+    webPreferences: {
+      session: ses, preload: path.join(__dirname, 'popup-preload.js'),
+      nodeIntegration: false, nodeIntegrationInSubFrames: false,
+      contextIsolation: true, sandbox: true, webSecurity: true, spellcheck: false
+    }
+  };
+}
+
 function createView(s) {
   const view = new WebContentsView({
     webPreferences: {
@@ -374,17 +386,13 @@ function createView(s) {
     // e só depois mandar para a página de login: os dois precisam ser aceitos.
     if (!/^https?:/i.test(url) && url !== 'about:blank' && url !== '') return { action: 'deny' };
     // Pop-ups herdam a sessão (e o proxy) do painel, e o login volta para o jogo.
-    return {
-      action: 'allow',
-      overrideBrowserWindowOptions: { width: 520, height: 720, autoHideMenuBar: true, icon: ICON, title: 'Entrar' }
-    };
+    return { action: 'allow', overrideBrowserWindowOptions: popupOptions(wc.session) };
   });
   wc.on('did-create-window', (child) => {
-    // Janelas de login abertas em espera/2º plano aparecem na frente.
-    child.once('ready-to-show', () => { if (!child.isDestroyed()) child.show(); });
+    child.setMenuBarVisibility(false);
     child.webContents.setWindowOpenHandler(({ url }) =>
       (/^https?:/i.test(url) || url === 'about:blank' || url === '')
-        ? { action: 'allow', overrideBrowserWindowOptions: { width: 520, height: 720, autoHideMenuBar: true, icon: ICON } }
+        ? { action: 'allow', overrideBrowserWindowOptions: popupOptions(child.webContents.session) }
         : { action: 'deny' });
   });
   setupReconnect(s, view);
