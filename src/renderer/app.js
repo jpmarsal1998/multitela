@@ -1,0 +1,423 @@
+'use strict';
+/* global multitela */
+const $ = (id) => document.getElementById(id);
+const cmd = (name, args) => multitela.cmd(name, args);
+
+let state = null;
+let panes = { mode: 'grade', panes: [] };
+let memory = { perSite: {}, total: 0 };
+const items = new Map(); // id -> <li>
+let editingId = null; // conta aberta no editor
+let update = { state: 'idle', version: '' };
+
+const siteById = (id) => state.sites.find((s) => s.id === id);
+
+function status(s) {
+  if (!s.running) return { text: 'Em espera', cls: 'off' };
+  if (s.reconnect) return { text: s.reconnect, cls: 'warn' };
+  if (s.minimized) return { text: 'Minimizado', cls: 'min' };
+  if (!s.active) return { text: 'Oculto', cls: 'off' };
+  if (state.crashed.includes(s.id)) return { text: 'Travou', cls: 'off' };
+  return { text: 'Jogo aberto', cls: '' };
+}
+
+// ---------- Barra lateral (contas agrupadas por jogo) ----------
+const groups = new Map(); // nome do jogo -> <li class="group">
+
+function slotOf(id) {
+  const p = panes.panes.find((x) => x.id === id);
+  return p && p.slot ? p.slot : null;
+}
+
+function statusText(s) {
+  const st = status(s);
+  if (st.text !== 'Jogo aberto') return st;
+  if (state.layout === 'janelas') return { text: 'Jogando · janela', cls: '' };
+  const slot = slotOf(s.id);
+  return { text: slot ? `Jogando · painel ${slot}` : 'Jogando', cls: '' };
+}
+
+function fillForm(li, s) {
+  li.querySelector('.editName').value = s.name;
+  li.querySelector('.editGame').value = s.game;
+  li.querySelector('.editUrl').value = s.url;
+  li.querySelector('.watchText').value = s.watchText || '';
+  const pos = li.querySelector('.editPos');
+  const n = state.sites.filter((x) => x.active && x.url && !x.minimized).length + (s.active && !s.minimized ? 0 : 1);
+  pos.replaceChildren(...[...Array(Math.max(1, n))].map((_, i) => new Option(String(i + 1), String(i + 1))));
+  pos.value = String(slotOf(s.id) || n);
+  li.querySelector('.autoStart').checked = s.autoStart;
+  li.querySelector('.lAuto').checked = s.login.auto;
+  li.querySelector('.lUser').value = s.login.user;
+  li.querySelector('.lPass').value = '';
+  li.querySelector('.lPass').placeholder = s.login.hasPass ? 'Senha salva (vazio = manter)' : 'Senha';
+  li.querySelector('.lHost').value = s.login.host;
+  li.querySelector('.lUserSel').value = s.login.userSel;
+  li.querySelector('.lPassSel').value = s.login.passSel;
+  li.querySelector('.lSubmitSel').value = s.login.submitSel;
+  li.querySelector('details').open = !!(s.login.host || s.login.userSel || s.login.passSel || s.login.submitSel);
+  li.querySelector('.pType').value = s.proxy.type;
+  li.querySelector('.pHost').value = s.proxy.host;
+  li.querySelector('.pPort').value = s.proxy.port || '';
+  li.querySelector('.pUser').value = s.proxy.user;
+  li.querySelector('.pPass').value = '';
+  li.querySelector('.pPass').placeholder = s.proxy.hasPass ? 'Senha salva (vazio = manter)' : 'Senha';
+  updateProxyFields(li);
+}
+function updateProxyFields(li) {
+  const t = li.querySelector('.pType').value;
+  li.querySelectorAll('.proxyFields').forEach((r) => { r.hidden = t === 'none'; });
+  li.querySelector('.authFields').hidden = t === 'none' || t === 'socks5';
+}
+
+function renderItem(s) {
+  let li = items.get(s.id);
+  if (!li) {
+    li = $('itemTpl').content.firstElementChild.cloneNode(true);
+    li.dataset.id = s.id;
+    items.set(s.id, li);
+  }
+  const st = statusText(s);
+  const chip = li.querySelector('.chip');
+  chip.textContent = st.text;
+  chip.title = st.text;
+  chip.className = 'chip ' + st.cls;
+  li.classList.toggle('hidden-site', !s.active);
+  li.classList.toggle('is-solo', state.soloId === s.id);
+  li.querySelector('.name').textContent = s.name;
+  li.querySelector('.name').title = s.url;
+  li.querySelector('.solo').classList.toggle('on', state.soloId === s.id);
+  li.querySelector('.standby').classList.toggle('on', s.running);
+  li.querySelector('.min').classList.toggle('on', s.minimized);
+  const ip = s.proxy.type !== 'none' ? `proxy ${s.proxy.host}` : '';
+  li.querySelector('.ipinfo').textContent = ip;
+  li.querySelector('.ipinfo').title = ip;
+  const mb = memory.perSite[s.id];
+  li.querySelector('.mem').textContent = state.running.includes(s.id) && mb ? mb + ' MB' : (s.running ? '' : '0 MB');
+  li.classList.toggle('editing', editingId === s.id);
+  return li;
+}
+
+function renderGroup(game, sites) {
+  let g = groups.get(game);
+  if (!g) {
+    g = $('groupTpl').content.firstElementChild.cloneNode(true);
+    groups.set(game, g);
+  }
+  g.dataset.game = game;
+  g.querySelector('.gname').textContent = game;
+  const playing = sites.filter((s) => s.running && s.active && state.running.includes(s.id)).length;
+  g.querySelector('.gcount').textContent = `${playing} jogando · ${sites.length} salva${sites.length === 1 ? '' : 's'}`;
+  const ul = g.querySelector('.accounts');
+  sites.forEach((s, i) => {
+    const li = renderItem(s);
+    if (ul.children[i] !== li) ul.insertBefore(li, ul.children[i] || null);
+  });
+  return g;
+}
+
+function renderSidebar() {
+  $('sidebar').classList.toggle('closed', !state.sidebarOpen || !!state.soloId);
+  $('rightClickFocus').checked = state.rightClickFocus;
+  $('openAtLogin').checked = state.openAtLogin;
+  $('startHidden').checked = state.startHidden;
+  $('startHidden').disabled = !state.openAtLogin;
+  $('columns').value = String(state.columns);
+  $('layout').value = state.layout;
+  $('aspect').value = state.aspect;
+  $('borderless').checked = state.borderless;
+  $('autoReconnect').checked = state.autoReconnect;
+  if (document.activeElement !== $('fitWidth')) $('fitWidth').value = state.fitWidth;
+  $('columns').disabled = state.layout !== 'grade';
+
+  // Agrupa na ordem em que os jogos aparecem.
+  const byGame = new Map();
+  for (const s of state.sites) {
+    if (!byGame.has(s.game)) byGame.set(s.game, []);
+    byGame.get(s.game).push(s);
+  }
+  for (const [id, li] of items) if (!siteById(id)) { li.remove(); items.delete(id); }
+  for (const [game, g] of groups) if (!byGame.has(game)) { g.remove(); groups.delete(game); }
+  const list = $('list');
+  [...byGame].forEach(([game, sites], i) => {
+    const g = renderGroup(game, sites);
+    if (list.children[i] !== g) list.insertBefore(g, list.children[i] || null);
+  });
+  // Contas que mudaram de jogo: tira do grupo antigo.
+  for (const g of groups.values()) {
+    for (const li of [...g.querySelector('.accounts').children]) {
+      const s = siteById(li.dataset.id);
+      if (!s || s.game !== g.dataset.game) li.remove();
+    }
+  }
+  $('gamesList').replaceChildren(...[...byGame.keys()].map((k) => new Option(k)));
+  $('empty').hidden = state.sites.length > 0;
+  renderStats();
+  renderEditor();
+}
+
+// ---------- Abas e editor de conta ----------
+function showTab(name) {
+  for (const b of document.querySelectorAll('.tabs button')) b.classList.toggle('on', b.dataset.tab === name);
+  $('tab-contas').hidden = name !== 'contas';
+  $('tab-tela').hidden = name !== 'tela';
+  $('editor').hidden = name !== 'editor';
+}
+document.querySelector('.tabs').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-tab]');
+  if (b) { editingId = null; showTab(b.dataset.tab); render(); }
+});
+
+function openEditor(id) {
+  const s = siteById(id);
+  if (!s) return;
+  editingId = id;
+  const ed = $('editor');
+  ed.dataset.id = id;
+  fillForm(ed, s);
+  showTab('editor');
+  ed.scrollTop = 0;
+  render();
+}
+function closeEditor() {
+  editingId = null;
+  showTab('contas');
+  render();
+}
+function renderEditor() {
+  if (!editingId) return;
+  const s = siteById(editingId);
+  if (!s) { closeEditor(); return; }
+  const ed = $('editor');
+  ed.querySelector('.edtitle').textContent = `${s.game} · ${s.name}`;
+  ed.querySelector('.showBtn').textContent = s.active ? '👁 Tirar da tela' : '👁 Pôr na tela';
+  ed.querySelector('.edip').textContent = s.ip || '';
+  ed.querySelector('.lStatus').textContent = s.loginStatus || (s.login.hasPass ? 'Senha salva (criptografada).' : '');
+}
+$('editor').querySelector('.pType').addEventListener('change', () => updateProxyFields($('editor')));
+
+// ---------- Rodapé: CPU, painéis e atualização ----------
+function renderStats() {
+  const parts = [];
+  parts.push(memory.cpu != null ? `CPU ${memory.cpu}%` : 'CPU —');
+  const n = memory.panels ?? state.running.length;
+  parts.push(`${n} ${n === 1 ? 'painel' : 'painéis'}`);
+  if (memory.total) parts.push(`${memory.total} MB`);
+  $('stats').textContent = parts.join(' · ');
+}
+function renderUpdate() {
+  const b = $('updateBtn');
+  const v = update.version ? 'Versão ' + update.version : 'Versão';
+  const map = {
+    latest: [`✓ ${v} atualizada`, 'ok'],
+    checking: ['Procurando atualização…', 'busy'],
+    downloading: [update.text || 'Baixando atualização…', 'busy'],
+    ready: [`⟳ Reiniciar e atualizar para ${update.next}`, 'ready'],
+    error: [update.text || 'Erro ao verificar', 'err'],
+    portable: [`${v} (portátil)`, ''],
+    dev: [`${v} (desenvolvimento)`, ''],
+    idle: [`${v} · verificar atualização`, '']
+  };
+  const [text, cls] = map[update.state] || map.idle;
+  b.textContent = text;
+  b.title = update.state === 'ready' ? 'Fecha, instala a versão nova e abre de novo' : (update.text || 'Clique para verificar atualizações');
+  b.className = 'upd ' + cls;
+}
+$('updateBtn').addEventListener('click', () => {
+  if (update.state === 'ready') {
+    if (confirm('O MultiTela vai fechar, instalar a versão nova e abrir de novo. Seus jogos e logins continuam salvos. Continuar?')) cmd('installUpdate');
+  } else cmd('checkUpdate');
+});
+
+// ---------- Barras dos painéis e telas em espera ----------
+function place(el, r) {
+  el.style.left = r.x + 'px';
+  el.style.top = r.y + 'px';
+  el.style.width = r.w + 'px';
+  if (r.h != null) el.style.height = r.h + 'px';
+}
+
+function renderPanes() {
+  const layer = $('panesLayer');
+  const out = [];
+  if (panes.mode === 'janelas') {
+    const msg = document.createElement('div');
+    msg.className = 'message';
+    const left = state.sidebarOpen && !state.soloId ? 320 : 34;
+    msg.style.left = (left + 40) + 'px';
+    msg.style.top = '40px';
+    msg.textContent = 'Modo Janelas: cada jogo aberto fica na sua própria janela. ' +
+      'Mova, redimensione e minimize como qualquer janela do Windows. ' +
+      'Fechar a janela de um jogo coloca ele em espera.';
+    out.push(msg);
+  }
+  for (const p of panes.panes) {
+    const s = siteById(p.id);
+    if (!s || !p.bar) continue;
+    if (panes.barH) {
+      const bar = $('barTpl').content.firstElementChild.cloneNode(true);
+      bar.dataset.id = s.id;
+      place(bar, p.bar);
+      bar.classList.toggle('narrow', p.bar.w < 430);
+      bar.classList.toggle('tiny', p.bar.w < 300);
+      const st = status(s);
+      bar.querySelector('.chip').textContent = st.text;
+      bar.querySelector('.chip').className = 'chip ' + st.cls;
+      bar.querySelector('.pname').textContent = `${s.game} · ${s.name}`;
+      bar.querySelector('.pname').title = `${s.game} · ${s.name}`;
+      bar.querySelector('.mute').textContent = s.muted ? '🔇' : '🔊';
+      bar.querySelector('.zoom').textContent = Math.round(s.zoom * 100) + '%';
+      bar.querySelector('.fit').classList.toggle('on', s.autoFit);
+      bar.querySelector('.solo').classList.toggle('on', state.soloId === s.id);
+      const feat = bar.querySelector('.feat');
+      feat.hidden = state.layout !== 'destaque';
+      feat.classList.toggle('on', state.featuredId === s.id);
+      out.push(bar);
+    }
+    if (p.kind === 'standby') {
+      const body = document.createElement('div');
+      body.className = 'pbody';
+      body.dataset.id = s.id;
+      place(body, p.body);
+      body.innerHTML = '<div class="standbyCard"><div class="big">⏸</div><div class="t"></div>' +
+        '<div class="hint">Em espera — não está usando memória</div>' +
+        '<button class="primary" data-act="open">▶ Abrir jogo</button></div>';
+      body.querySelector('.t').textContent = `${s.game} · ${s.name}`;
+      body.classList.toggle('small', p.body.h < 170 || p.body.w < 240);
+      out.push(body);
+    }
+  }
+  layer.replaceChildren(...out);
+}
+
+function render() {
+  if (!state) return;
+  renderSidebar();
+  renderPanes();
+}
+
+// ---------- Ações ----------
+async function runAction(act, id, li) {
+  const s = siteById(id);
+  if (!s) return;
+  switch (act) {
+    case 'toggle': case 'standby': case 'minimize': case 'reload': case 'home': case 'mute':
+    case 'fit': case 'feature': case 'open': case 'external': case 'testIp':
+      return cmd(act, { id });
+    case 'zoomIn': return cmd('zoom', { id, delta: 0.1 });
+    case 'zoomOut': return cmd('zoom', { id, delta: -0.1 });
+    case 'solo':
+      if (!s.running || !s.active || s.minimized) await cmd('open', { id });
+      return cmd('solo', { id });
+    case 'more': return openEditor(id);
+    case 'closeEditor': return closeEditor();
+    case 'loginNow': return cmd('loginNow', { id });
+    case 'clearLoginPass':
+      if (confirm(`Apagar a senha salva de "${s.name}"?`)) {
+        return cmd('edit', { id, login: { ...s.login, pass: '', clearPass: true, auto: false } }).then(() => {
+          li.querySelector('.lAuto').checked = false;
+          li.querySelector('.lPass').placeholder = 'Senha';
+        });
+      }
+      return;
+    case 'save': {
+      const q = (c) => li.querySelector(c).value;
+      closeEditor();
+      const pos = q('.editPos');
+      if (s.active && !s.minimized && pos && Number(pos) !== slotOf(id)) await cmd('moveTo', { id, pos });
+      return cmd('edit', {
+        id, name: q('.editName'), game: q('.editGame'), url: q('.editUrl'), watchText: q('.watchText'),
+        proxy: { type: q('.pType'), host: q('.pHost'), port: q('.pPort'), user: q('.pUser'), pass: q('.pPass') },
+        autoStart: li.querySelector('.autoStart').checked,
+        login: {
+          auto: li.querySelector('.lAuto').checked, user: q('.lUser'), pass: q('.lPass'), host: q('.lHost'),
+          userSel: q('.lUserSel'), passSel: q('.lPassSel'), submitSel: q('.lSubmitSel')
+        }
+      });
+    }
+    case 'clear':
+      if (confirm(`Apagar login, cookies e dados salvos de "${s.name}"?`)) return cmd('clear', { id });
+      return;
+    case 'remove':
+      if (confirm(`Excluir "${s.name}" da lista?`)) { closeEditor(); await cmd('clear', { id }); return cmd('remove', { id }); }
+  }
+}
+
+function delegate(container, selector) {
+  container.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-act]');
+    const holder = e.target.closest(selector);
+    if (btn && holder) runAction(btn.dataset.act, holder.dataset.id, holder);
+  });
+}
+delegate($('list'), '.item');
+delegate($('panesLayer'), '[data-id]');
+delegate($('editor'), '#editor');
+
+$('addForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  cmd('add', { name: $('addName').value, url: $('addUrl').value, game: $('addGame').value });
+  $('addName').value = '';
+  $('addGame').value = '';
+  $('addUrl').value = '';
+  $('addUrl').focus();
+});
+$('list').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-gact]');
+  const g = e.target.closest('.group');
+  if (btn && g) cmd(btn.dataset.gact, { game: g.dataset.game });
+});
+$('list').addEventListener('dblclick', (e) => {
+  const name = e.target.closest('.gname');
+  const g = e.target.closest('.group');
+  if (!name || !g) return;
+  // Edita o nome do jogo direto no título: Enter salva, Esc cancela.
+  const old = g.dataset.game;
+  name.contentEditable = 'plaintext-only';
+  name.focus();
+  document.getSelection().selectAllChildren(name);
+  const done = (ok) => {
+    name.contentEditable = 'false';
+    name.removeEventListener('keydown', onKey);
+    const value = name.textContent.trim();
+    if (ok && value && value !== old) cmd('renameGame', { game: old, value });
+    else name.textContent = old;
+  };
+  const onKey = (ev) => {
+    if (ev.key === 'Enter') { ev.preventDefault(); name.blur(); }
+    if (ev.key === 'Escape') { name.textContent = old; name.blur(); }
+  };
+  name.addEventListener('keydown', onKey);
+  name.addEventListener('blur', () => done(true), { once: true });
+});
+$('toggleSidebar').addEventListener('click', () => cmd('sidebar'));
+$('columns').addEventListener('change', (e) => cmd('columns', { value: e.target.value }));
+$('layout').addEventListener('change', (e) => cmd('layout', { value: e.target.value }));
+$('aspect').addEventListener('change', (e) => cmd('aspect', { value: e.target.value }));
+$('fitWidth').addEventListener('change', (e) => cmd('fitWidth', { value: e.target.value }));
+$('borderless').addEventListener('change', () => cmd('borderless'));
+$('autoReconnect').addEventListener('change', () => cmd('autoReconnect'));
+$('rightClickFocus').addEventListener('change', () => cmd('rightClickFocus'));
+$('openAtLogin').addEventListener('change', () => cmd('openAtLogin'));
+$('startHidden').addEventListener('change', () => cmd('startHidden'));
+// Botão direito na barra de um painel (ou na tela "em espera") também destaca.
+$('panesLayer').addEventListener('contextmenu', async (e) => {
+  const holder = e.target.closest('[data-id]');
+  if (!holder || !state.rightClickFocus) return;
+  e.preventDefault();
+  const s = siteById(holder.dataset.id);
+  if (s && !s.running) await cmd('open', { id: s.id });
+  cmd('solo', { id: holder.dataset.id });
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && state?.soloId) cmd('unsolo'); });
+$('tray').addEventListener('click', () => cmd('tray'));
+$('muteAll').addEventListener('click', () => cmd('muteAll'));
+$('reloadAll').addEventListener('click', () => cmd('reloadAll'));
+$('allOpen').addEventListener('click', () => cmd('standbyAll', { value: false }));
+$('allStandby').addEventListener('click', () => cmd('standbyAll', { value: true }));
+
+multitela.on('state', (s) => { state = s; render(); });
+multitela.on('update', (u) => { update = u; renderUpdate(); });
+renderUpdate();
+multitela.on('panes', (p) => { panes = p; if (state) renderPanes(); });
+multitela.on('memory', (m) => { memory = m; if (state) renderSidebar(); });

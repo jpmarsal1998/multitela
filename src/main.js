@@ -1,0 +1,756 @@
+'use strict';
+const {
+  app, BrowserWindow, WebContentsView, ipcMain, session, shell, Menu, Tray, net, safeStorage, nativeImage
+} = require('electron');
+const path = require('path');
+const updater = require('./updater');
+const autologin = require('./autologin');
+const fs = require('fs');
+
+// ---------- Economia de memória (valem para o app inteiro) ----------
+// Sem isolamento extra por site: iframes de anúncios/terceiros não ganham processo próprio.
+app.commandLine.appendSwitch('disable-site-isolation-trials');
+// JavaScript das páginas prioriza gastar menos memória.
+app.commandLine.appendSwitch('js-flags', '--optimize-for-size --max-semi-space-size=2');
+app.commandLine.appendSwitch('disable-features', [
+  'SpareRendererForSitePerProcess', // não deixa um processo "reserva" ocioso na memória
+  'BackForwardCache',               // não guarda páginas antigas na memória
+  'MediaSessionService',
+  'HardwareMediaKeyHandling',
+  'CalculateNativeWinOcclusion'
+].join(','));
+// Jogos continuam rodando com tudo minimizado, escondido na bandeja ou atrás de outras janelas.
+app.commandLine.appendSwitch('disable-renderer-backgrounding');
+app.commandLine.appendSwitch('disable-background-timer-throttling');
+app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
+// Alguns sites bloqueiam o identificador "Electron" no user-agent.
+app.userAgentFallback = app.userAgentFallback
+  .replace(/\s?Electron\/[\d.]+/, '')
+  .replace(/\s?multitela\/[\d.]+/i, '');
+
+if (!app.requestSingleInstanceLock()) app.quit();
+
+// ---------- Constantes de layout (iguais ao CSS da barra lateral) ----------
+const SIDEBAR_OPEN = 320;
+const SIDEBAR_CLOSED = 34;
+const BAR_H = 26;
+const GAP = 3;
+const ASPECTS = { livre: 0, '16:9': 16 / 9, '16:10': 16 / 10, '4:3': 4 / 3, '21:9': 21 / 9 };
+const LAYOUTS = ['grade', 'destaque', 'janelas'];
+
+// ---------- Estado salvo ----------
+const STATE_FILE = () => path.join(app.getPath('userData'), 'estado.json');
+
+function encrypt(text) {
+  if (!text) return '';
+  if (safeStorage.isEncryptionAvailable()) return 'enc:' + safeStorage.encryptString(text).toString('base64');
+  return 'b64:' + Buffer.from(text).toString('base64');
+}
+function decrypt(text) {
+  if (!text) return '';
+  try {
+    if (text.startsWith('enc:')) return safeStorage.decryptString(Buffer.from(text.slice(4), 'base64'));
+    if (text.startsWith('b64:')) return Buffer.from(text.slice(4), 'base64').toString();
+  } catch (_) { /* senha salva em outro PC */ }
+  return '';
+}
+
+function cleanProxy(p) {
+  p = p || {};
+  const type = ['none', 'http', 'https', 'socks5'].includes(p.type) ? p.type : 'none';
+  return {
+    type,
+    host: String(p.host || '').trim(),
+    port: Math.max(0, Math.min(65535, parseInt(p.port, 10) || 0)),
+    user: String(p.user || ''),
+    pass: String(p.pass || '') // já criptografada
+  };
+}
+
+function gameFromUrl(url) {
+  try { return new URL(url).hostname.replace(/^www\./, ''); } catch (_) { return 'Outros'; }
+}
+
+function cleanLogin(l) {
+  l = l || {};
+  const sel = (v) => String(v || '').trim().slice(0, 200);
+  return {
+    auto: !!l.auto,                     // entrar sozinho quando aparecer a tela de login
+    user: String(l.user || '').slice(0, 200),
+    pass: String(l.pass || ''),         // criptografada (encrypt)
+    host: sel(l.host),                  // domínio da página de login, se for outro
+    userSel: sel(l.userSel), passSel: sel(l.passSel), submitSel: sel(l.submitSel)
+  };
+}
+
+function loadState() {
+  let data = {};
+  try { data = JSON.parse(fs.readFileSync(STATE_FILE(), 'utf8')) || {}; } catch (_) { /* primeira vez */ }
+  // Migração das versões anteriores ("panels") – mantém o id, então os logins continuam.
+  const list = Array.isArray(data.sites) ? data.sites : Array.isArray(data.panels) ? data.panels : [];
+  return {
+    columns: data.columns || 'auto',
+    layout: LAYOUTS.includes(data.layout) ? data.layout : 'grade',
+    aspect: Object.hasOwn(ASPECTS, data.aspect) ? data.aspect : 'livre',
+    borderless: !!data.borderless,
+    fitWidth: Number(data.fitWidth) || 1280,
+    sidebarOpen: data.sidebarOpen !== false,
+    featuredId: data.featuredId || null,
+    autoReconnect: data.autoReconnect !== false,
+    rightClickFocus: data.rightClickFocus !== false, // botão direito = destacar a tela
+    openAtLogin: !!data.openAtLogin,   // iniciar junto com o Windows
+    startHidden: !!data.startHidden,   // ...já escondido na bandeja
+    sites: list.map((s) => ({
+      id: String(s.id),
+      name: String(s.name || 'Conta'),
+      url: String(s.url || ''),
+      game: String(s.game || gameFromUrl(s.url)),
+      active: s.active !== false,        // aparece na tela
+      running: s.running !== false,      // false = em espera (0 MB)
+      minimized: !!s.minimized,          // rodando, mas escondido
+      muted: !!s.muted,
+      zoom: Number(s.zoom) || 1,
+      autoFit: !!s.autoFit,
+      proxy: cleanProxy(s.proxy),
+      watchText: String(s.watchText || ''), // recarrega se este texto aparecer na página
+      login: cleanLogin(s.login),
+      autoStart: s.autoStart !== false,   // abre sozinha quando o MultiTela inicia
+      winBounds: s.winBounds || null
+    }))
+  };
+}
+
+let state;
+let saveTimer = null;
+function save() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    const file = STATE_FILE();
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file + '.tmp', JSON.stringify(state, null, 2));
+    fs.renameSync(file + '.tmp', file);
+  }, 300);
+}
+const site = (id) => state.sites.find((s) => s.id === String(id));
+
+// ---------- Proxy por painel ----------
+function partitionOf(id) { return 'persist:painel-' + id; }
+function proxyKey(p) { return `${p.host}:${p.port}`.toLowerCase(); }
+
+async function applyProxy(s) {
+  const ses = session.fromPartition(partitionOf(s.id));
+  const p = s.proxy;
+  if (p.type === 'none' || !p.host || !p.port) {
+    await ses.setProxy({ mode: 'system' });
+  } else {
+    await ses.setProxy({ proxyRules: `${p.type}://${p.host}:${p.port}`, proxyBypassRules: '<local>' });
+  }
+  await ses.closeAllConnections();
+}
+
+// Usuário/senha do proxy (HTTP/HTTPS). Procura o painel pelo endereço do proxy.
+function proxyCredentials(authInfo) {
+  if (!authInfo?.isProxy) return null;
+  const key = `${authInfo.host}:${authInfo.port}`.toLowerCase();
+  const s = state.sites.find((x) => x.proxy.type !== 'none' && proxyKey(x.proxy) === key && x.proxy.user);
+  return s ? { user: s.proxy.user, pass: decrypt(s.proxy.pass) } : null;
+}
+app.on('login', (event, _wc, _details, authInfo, callback) => {
+  const c = proxyCredentials(authInfo);
+  if (c) { event.preventDefault(); callback(c.user, c.pass); }
+});
+
+function testIp(s) {
+  return new Promise((resolve) => {
+    const req = net.request({
+      url: 'https://api.ipify.org?format=json',
+      session: session.fromPartition(partitionOf(s.id)),
+      useSessionCookies: false
+    });
+    const timer = setTimeout(() => { req.abort(); resolve({ error: 'tempo esgotado' }); }, 15000);
+    req.on('login', (authInfo, cb) => {
+      const c = proxyCredentials(authInfo);
+      c ? cb(c.user, c.pass) : cb();
+    });
+    req.on('response', (res) => {
+      let body = '';
+      res.on('data', (d) => { body += d; });
+      res.on('end', () => {
+        clearTimeout(timer);
+        try { resolve({ ip: JSON.parse(body).ip }); } catch (_) { resolve({ error: 'resposta inválida (' + res.statusCode + ')' }); }
+      });
+    });
+    req.on('error', (e) => { clearTimeout(timer); resolve({ error: e.message }); });
+    req.end();
+  });
+}
+
+
+// ---------- Reconexão automática ----------
+// Cobre: aba travou/fechou, erro de rede ao carregar, página congelada e
+// (opcional) um texto como "Desconectado" aparecendo na página.
+const reconnect = {}; // id -> { tries, timer, label }
+const IGNORE_ERRORS = new Set([-3]); // ERR_ABORTED: navegação cancelada, não é queda
+
+function scheduleReconnect(s, view, reason) {
+  if (!state.autoReconnect) { sendState(); return; }
+  const r = reconnect[s.id] || (reconnect[s.id] = { tries: 0, timer: null, label: '' });
+  if (r.timer) return; // já agendado
+  r.tries += 1;
+  const delay = Math.min(60, 5 * 2 ** Math.min(r.tries - 1, 4)); // 5s, 10s, 20s, 40s, 60s...
+  r.label = `Reconectando em ${delay}s (${reason})`;
+  sendState();
+  r.timer = setTimeout(() => {
+    r.timer = null;
+    if (views.get(s.id) !== view || view.webContents.isDestroyed()) return;
+    r.label = `Reconectando… (tentativa ${r.tries})`;
+    sendState();
+    view.webContents.loadURL(s.url).catch(() => {});
+  }, delay * 1000);
+}
+
+function clearReconnect(id) {
+  const r = reconnect[id];
+  if (r?.timer) clearTimeout(r.timer);
+  delete reconnect[id];
+}
+
+function setupReconnect(s, view) {
+  const wc = view.webContents;
+  let frozenTimer = null;
+  wc.on('render-process-gone', (_e, d) => {
+    if (d.reason === 'clean-exit') return;
+    scheduleReconnect(s, view, d.reason === 'oom' ? 'faltou memória' : 'a página caiu');
+  });
+  wc.on('did-fail-load', (_e, code, desc, _url, isMainFrame) => {
+    if (!isMainFrame || IGNORE_ERRORS.has(code)) return;
+    scheduleReconnect(s, view, 'sem conexão: ' + desc);
+  });
+  wc.on('did-finish-load', () => {
+    // Carregou de verdade: zera as tentativas.
+    if (reconnect[s.id] && !reconnect[s.id].timer) { clearReconnect(s.id); sendState(); }
+  });
+  wc.on('unresponsive', () => {
+    // Página congelada por 30s seguidos: reinicia a aba.
+    clearTimeout(frozenTimer);
+    frozenTimer = setTimeout(() => {
+      if (wc.isDestroyed() || !state.autoReconnect) return;
+      wc.forcefullyCrashRenderer(); // dispara render-process-gone -> reconecta
+    }, 30000);
+  });
+  wc.on('responsive', () => clearTimeout(frozenTimer));
+  wc.on('destroyed', () => { clearTimeout(frozenTimer); clearReconnect(s.id); });
+}
+
+// Verifica a cada 20s se o texto de queda definido pelo usuário apareceu.
+setInterval(async () => {
+  if (!state?.autoReconnect) return;
+  for (const s of state.sites) {
+    const v = views.get(s.id);
+    const text = s.watchText.trim();
+    if (!v || !text || v.webContents.isDestroyed() || v.webContents.isLoadingMainFrame() || reconnect[s.id]?.timer) continue;
+    try {
+      const found = await v.webContents.executeJavaScript(
+        `(document.body ? document.body.innerText : '').toLowerCase().includes(${JSON.stringify(text.toLowerCase())})`, false);
+      if (found) scheduleReconnect(s, v, `apareceu "${text}"`);
+    } catch (_) { /* página trocando */ }
+  }
+}, 20000);
+
+// ---------- Painéis ----------
+let win;          // janela principal
+let tray = null;
+const views = new Map();      // id -> WebContentsView (só painéis "abertos" existem na memória)
+const childWins = new Map();  // id -> BrowserWindow (modo janelas)
+let soloId = null;
+const lastIp = {};
+const loginStatus = {};       // id -> último aviso do login automático            // id -> texto do último teste de IP
+
+function applyZoom(s, view) {
+  if (view && !view.webContents.isDestroyed()) view.webContents.setZoomFactor(s.zoom);
+}
+
+function createView(s) {
+  const view = new WebContentsView({
+    webPreferences: {
+      partition: partitionOf(s.id),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      spellcheck: false,          // corretor ortográfico gasta memória à toa
+      backgroundThrottling: false // jogos continuam rodando com a janela minimizada
+    }
+  });
+  view.setBackgroundColor('#0f1115');
+  view.host = null;
+  const wc = view.webContents;
+  wc.setAudioMuted(s.muted);
+  wc.on('did-finish-load', () => applyZoom(s, view));
+  wc.on('did-navigate', () => applyZoom(s, view));
+  wc.setWindowOpenHandler(({ url }) => {
+    if (!/^https?:/i.test(url)) return { action: 'deny' };
+    // Pop-ups (ex.: login) herdam a sessão (e o proxy) do painel.
+    return { action: 'allow', overrideBrowserWindowOptions: { width: 1000, height: 750, autoHideMenuBar: true, icon: ICON } };
+  });
+  setupReconnect(s, view);
+  view.autologin = autologin.attach(wc, () => {
+    const cur = site(s.id);
+    return cur ? { ...cur, login: { ...cur.login, pass: decrypt(cur.login.pass) } } : null;
+  }, (text) => { loginStatus[s.id] = text; sendState(); });
+  // Botão direito no jogo: destaca esta tela (de novo = volta). Se o jogo usa o
+  // botão direito para algo, ele bloqueia o menu e nada muda.
+  wc.on('context-menu', () => { if (state.rightClickFocus) focusToggle(s.id); });
+  wc.on('before-input-event', (_e, input) => {
+    if (input.type === 'keyDown' && input.key === 'Escape' && soloId) { soloId = null; syncViews(); }
+  });
+  views.set(s.id, view);
+  if (s.proxy.type !== 'none') wc.setWebRTCIPHandlingPolicy('disable_non_proxied_udp'); // não vazar o IP real
+  applyProxy(s).catch(() => {}).finally(() => {
+    if (!wc.isDestroyed() && s.url) wc.loadURL(s.url).catch(() => {});
+  });
+}
+
+function detach(view) {
+  if (view.host && !view.host.isDestroyed()) view.host.contentView.removeChildView(view);
+  view.host = null;
+}
+function attach(view, host) {
+  if (view.host === host) return;
+  detach(view);
+  host.contentView.addChildView(view);
+  view.host = host;
+}
+
+function destroyView(id) {
+  const view = views.get(id);
+  if (!view) return;
+  detach(view);
+  view.webContents.close(); // libera o processo e a memória
+  views.delete(id);
+}
+
+function closeChildWin(id) {
+  const w = childWins.get(id);
+  if (!w) return;
+  childWins.delete(id);
+  w.removeAllListeners('close');
+  if (!w.isDestroyed()) w.destroy();
+}
+
+function ensureChildWin(s) {
+  let w = childWins.get(s.id);
+  if (w && !w.isDestroyed()) return w;
+  const b = s.winBounds || {};
+  w = new BrowserWindow({
+    width: b.width || 900, height: b.height || 560, x: b.x, y: b.y,
+    title: s.name, icon: ICON, autoHideMenuBar: true, backgroundColor: '#0f1115',
+    frame: !state.borderless, minWidth: 200, minHeight: 150,
+    webPreferences: { sandbox: true, spellcheck: false, backgroundThrottling: false }
+  });
+  w.setMenu(null);
+  w.loadURL('about:blank');
+  const fitChild = () => {
+    const v = views.get(s.id);
+    if (!v || w.isDestroyed()) return;
+    const { width, height } = w.getContentBounds();
+    v.setBounds(aspectFit({ x: 0, y: 0, w: width, h: height }));
+    v.setVisible(true);
+    autoFit(s, v);
+    s.winBounds = w.getBounds();
+    save();
+  };
+  w.on('resize', fitChild);
+  w.on('move', () => { s.winBounds = w.getBounds(); save(); });
+  // Fechar a janela de um jogo = colocar em espera.
+  w.on('close', () => { childWins.delete(s.id); s.running = false; save(); setTimeout(syncViews, 0); });
+  w.fitChild = fitChild;
+  childWins.set(s.id, w);
+  return w;
+}
+
+function focusToggle(id) {
+  if (state.layout === 'janelas') {
+    const w = childWins.get(id);
+    if (w) w.isMaximized() ? w.unmaximize() : w.maximize();
+    return;
+  }
+  soloId = soloId === id ? null : id;
+  syncViews();
+}
+
+function syncViews() {
+  if (!win) return;
+  for (const s of state.sites) {
+    const shouldRun = s.active && s.running && !!s.url;
+    if (shouldRun && !views.has(s.id)) createView(s);
+    if (!shouldRun && views.has(s.id)) destroyView(s.id);
+  }
+  for (const id of [...views.keys()]) if (!site(id)) destroyView(id);
+  // Modo janelas: cada painel aberto ganha sua janela.
+  for (const id of [...childWins.keys()]) {
+    const s = site(id);
+    if (state.layout !== 'janelas' || !s || !views.has(id)) {
+      const v = views.get(id);
+      if (v) detach(v);
+      closeChildWin(id);
+    }
+  }
+  if (soloId && !views.has(soloId)) soloId = null;
+  layout();
+  sendState();
+}
+
+function parkOffscreen(v) {
+  const b = v.getBounds();
+  v.setBounds({ x: -20000, y: 0, width: Math.max(320, b.width), height: Math.max(240, b.height) });
+  v.setVisible(true);
+}
+
+// Maior retângulo com a proporção escolhida, centralizado.
+function aspectFit(r) {
+  const ratio = ASPECTS[state.aspect];
+  let { x, y, w, h } = r;
+  if (ratio && w > 0 && h > 0) {
+    if (w / h > ratio) { const nw = Math.floor(h * ratio); x += Math.floor((w - nw) / 2); w = nw; }
+    else { const nh = Math.floor(w / ratio); y += Math.floor((h - nh) / 2); h = nh; }
+  }
+  return { x, y, width: Math.max(0, w), height: Math.max(0, h) };
+}
+
+function autoFit(s, view) {
+  if (!s.autoFit || !view) return;
+  const { width } = view.getBounds();
+  if (!width) return;
+  const z = Math.min(3, Math.max(0.25, Math.round((width / state.fitWidth) * 100) / 100));
+  if (z !== s.zoom) { s.zoom = z; applyZoom(s, view); save(); }
+}
+
+function gridCells(area, n, colsWanted) {
+  if (n === 0) return [];
+  const gap = state.borderless ? 0 : GAP;
+  const cols = Math.min(n, colsWanted === 'auto' ? Math.ceil(Math.sqrt(n * (area.w / area.h) / (16 / 9))) || 1 : Number(colsWanted));
+  const rows = Math.ceil(n / cols);
+  const cw = (area.w - gap * (cols + 1)) / cols;
+  const ch = (area.h - gap * (rows + 1)) / rows;
+  return [...Array(n)].map((_, i) => ({
+    x: Math.round(area.x + gap + (i % cols) * (cw + gap)),
+    y: Math.round(area.y + gap + Math.floor(i / cols) * (ch + gap)),
+    w: Math.floor(cw), h: Math.floor(ch)
+  }));
+}
+
+function layout() {
+  if (!win) return;
+  const { width, height } = win.getContentBounds();
+  // Tela destacada ocupa tudo: a barra lateral recolhe enquanto isso.
+  const left = state.sidebarOpen && !soloId ? SIDEBAR_OPEN : SIDEBAR_CLOSED;
+  const area = { x: left, y: 0, w: width - left, h: height };
+  const barH = state.borderless ? 0 : BAR_H;
+  const panes = [];
+
+  // Sites que ocupam lugar na tela: ativos e não minimizados (em espera também aparecem).
+  let shown = state.sites.filter((s) => s.active && s.url && !s.minimized);
+  if (soloId) shown = shown.filter((s) => s.id === soloId);
+
+  if (state.layout === 'janelas') {
+    for (const s of shown) {
+      const v = views.get(s.id);
+      if (!v) { panes.push({ id: s.id, kind: 'standby-list' }); continue; }
+      const w = ensureChildWin(s);
+      attach(v, w);
+      w.setTitle(s.name + (s.muted ? ' (mudo)' : ''));
+      w.fitChild();
+    }
+    // Minimizados no modo janelas: esconde a janela, o jogo continua rodando.
+    for (const s of state.sites) {
+      const w = childWins.get(s.id);
+      if (w && s.minimized && !w.isMinimized()) w.minimize();
+      if (w && !s.minimized && w.isMinimized()) w.restore();
+    }
+    win.webContents.send('panes', { mode: 'janelas', panes });
+    return;
+  }
+
+  let cells;
+  if (state.layout === 'destaque' && shown.length > 1) {
+    const featured = shown.find((s) => s.id === state.featuredId) || shown[0];
+    shown = [featured, ...shown.filter((s) => s !== featured)];
+    const bigW = Math.round(area.w * 0.72);
+    const others = shown.length - 1;
+    cells = [
+      ...gridCells({ x: area.x, y: area.y, w: bigW, h: area.h }, 1, 1),
+      ...gridCells({ x: area.x + bigW, y: area.y, w: area.w - bigW, h: area.h }, others, others > 4 ? 2 : 1)
+    ];
+  } else {
+    cells = gridCells(area, shown.length, state.columns);
+  }
+
+  shown.forEach((s, i) => {
+    const c = cells[i];
+    const r = aspectFit({ x: c.x, y: c.y + barH, w: c.w, h: c.h - barH });
+    const v = views.get(s.id);
+    if (v) {
+      attach(v, win);
+      v.setBounds(r);
+      v.setVisible(true);
+      autoFit(s, v);
+    }
+    panes.push({
+      id: s.id, slot: i + 1, kind: v ? 'open' : 'standby',
+      bar: { x: r.x, y: r.y - barH, w: r.width },
+      body: { x: r.x, y: r.y, w: r.width, h: r.height }
+    });
+  });
+  // Minimizados / escondidos pelo modo "expandir" continuam rodando em segundo plano:
+  // a página vai para fora da área visível (não é escondida), então o jogo não pausa.
+  const shownIds = new Set(shown.map((s) => s.id));
+  for (const [id, v] of views) if (!shownIds.has(id) && v.host === win) parkOffscreen(v);
+  win.webContents.send('panes', { mode: state.layout, barH, panes });
+}
+
+function publicState() {
+  return {
+    ...state,
+    sites: state.sites.map((s) => ({
+      ...s,
+      proxy: { ...s.proxy, pass: '', hasPass: !!s.proxy.pass },
+      login: { ...s.login, pass: '', hasPass: !!s.login.pass },
+      ip: lastIp[s.id] || '', reconnect: reconnect[s.id]?.label || '', loginStatus: loginStatus[s.id] || ''
+    })),
+    soloId,
+    running: [...views.keys()],
+    crashed: [...views].filter(([, v]) => v.webContents.isCrashed()).map(([id]) => id)
+  };
+}
+function sendState() { if (win) win.webContents.send('state', publicState()); }
+
+// ---------- Janela principal e bandeja ----------
+const ICON = path.join(__dirname, 'assets', 'icon.png');
+
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1600, height: 900, minWidth: 640, minHeight: 400,
+    backgroundColor: '#14161b', title: 'MultiTela', autoHideMenuBar: true, icon: ICON,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false,
+      backgroundThrottling: false
+    }
+  });
+  win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+  win.webContents.once('did-finish-load', () => syncViews());
+  win.on('resize', layout);
+  win.on('closed', () => {
+    win = null;
+    for (const id of [...childWins.keys()]) closeChildWin(id);
+    app.quit();
+  });
+}
+
+function toTray() {
+  if (!tray) {
+    tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'assets', 'tray.png')));
+    tray.setToolTip('MultiTela (os jogos continuam rodando)');
+    tray.setContextMenu(Menu.buildFromTemplate([
+      { label: 'Mostrar MultiTela', click: fromTray },
+      { type: 'separator' },
+      { label: 'Sair', click: () => app.quit() }
+    ]));
+    tray.on('click', fromTray);
+  }
+  win.hide();
+  for (const w of childWins.values()) w.hide();
+}
+function fromTray() {
+  if (!win) return;
+  win.show();
+  win.focus();
+  for (const w of childWins.values()) w.showInactive();
+  layout(); // os minimizados voltam a ficar minimizados
+  if (tray) { tray.destroy(); tray = null; }
+}
+app.on('second-instance', () => { if (win) { fromTray(); if (win.isMinimized()) win.restore(); } });
+
+// ---------- Uso de memória por painel ----------
+setInterval(() => {
+  if (!win || win.isMinimized() || !win.isVisible()) return;
+  const metrics = app.getAppMetrics();
+  // No Windows usa a memória privada (igual ao Gerenciador de Tarefas).
+  const mem = (m) => m.memory.privateBytes || m.memory.workingSetSize;
+  const byPid = new Map(metrics.map((m) => [m.pid, mem(m)]));
+  const perSite = {};
+  for (const [id, v] of views) {
+    const kb = byPid.get(v.webContents.getOSProcessId());
+    if (kb) perSite[id] = Math.round(kb / 1024);
+  }
+  const total = Math.round(metrics.reduce((a, m) => a + mem(m), 0) / 1024);
+  const cpu = Math.round(metrics.reduce((a, m) => a + (m.cpu?.percentCPUUsage || 0), 0) * 10) / 10;
+  win.webContents.send('memory', { perSite, total, cpu, panels: views.size });
+}, 3000);
+
+// ---------- Comandos vindos da interface ----------
+function normalizeUrl(text) {
+  const t = String(text || '').trim();
+  if (!t) return '';
+  if (/^https?:\/\//i.test(t)) return t;
+  return 'https://' + t;
+}
+const commands = {
+  add({ name, url, game }) {
+    const u = normalizeUrl(url);
+    try { new URL(u); } catch (_) { return; }
+    const g = String(game || '').trim() || state.sites.find((x) => gameFromUrl(x.url) === gameFromUrl(u))?.game || gameFromUrl(u);
+    const count = state.sites.filter((x) => x.game === g).length;
+    const id = 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    // Nova conta vai logo depois das outras contas do mesmo jogo.
+    let at = state.sites.length;
+    for (let i = state.sites.length - 1; i >= 0; i--) if (state.sites[i].game === g) { at = i + 1; break; }
+    state.sites.splice(at, 0, {
+      id, name: String(name || '').trim() || String(count + 1), game: g, url: u, active: true, running: true, minimized: false,
+      muted: false, zoom: 1, autoFit: false, proxy: cleanProxy(), watchText: '', login: cleanLogin(), autoStart: true, winBounds: null
+    });
+  },
+  addAccount({ game }) {
+    const first = state.sites.find((x) => x.game === String(game));
+    if (first) commands.add({ url: first.url, game: first.game });
+  },
+  renameGame({ game, value }) {
+    const v = String(value || '').trim().slice(0, 40);
+    if (v) for (const x of state.sites) if (x.game === String(game)) x.game = v;
+  },
+  moveTo({ id, pos }) {
+    // pos = número do painel (1, 2, 3…) entre os que aparecem na tela.
+    const s = site(id); if (!s) return;
+    const visible = state.sites.filter((x) => x.active && x.url && !x.minimized && x !== s);
+    const p = Math.max(1, Math.min(visible.length + 1, parseInt(pos, 10) || 1));
+    state.sites.splice(state.sites.indexOf(s), 1);
+    const target = visible[p - 1];
+    state.sites.splice(target ? state.sites.indexOf(target) : state.sites.length, 0, s);
+  },
+  async edit({ id, name, url, proxy, watchText, game, login, autoStart }) {
+    const s = site(id); if (!s) return;
+    if (autoStart != null) s.autoStart = !!autoStart;
+    if (login) {
+      const pass = login.pass ? encrypt(String(login.pass)) : (login.clearPass ? '' : s.login.pass);
+      s.login = cleanLogin({ ...login, pass });
+      delete loginStatus[s.id];
+      views.get(s.id)?.autologin?.reset();
+    }
+    if (game != null && String(game).trim()) s.game = String(game).trim().slice(0, 40);
+    if (watchText != null) s.watchText = String(watchText).slice(0, 80);
+    const u = normalizeUrl(url);
+    s.name = String(name || '').trim() || s.name;
+    let reload = false;
+    if (u && u !== s.url) { s.url = u; reload = true; }
+    if (proxy) {
+      const old = JSON.stringify(s.proxy);
+      const p = cleanProxy({ ...proxy, pass: proxy.pass ? encrypt(String(proxy.pass)) : (proxy.clearPass ? '' : s.proxy.pass) });
+      if (p.type === 'none') { p.host = ''; p.port = 0; p.user = ''; p.pass = ''; }
+      s.proxy = p;
+      if (JSON.stringify(p) !== old) {
+        delete lastIp[s.id];
+        // Proxy mudou: reabre o painel para aplicar em tudo (inclusive WebRTC).
+        if (views.has(s.id)) destroyView(s.id);
+        else await applyProxy(s);
+      }
+    }
+    if (reload) views.get(s.id)?.webContents.loadURL(s.url).catch(() => {});
+  },
+  remove({ id }) { state.sites = state.sites.filter((s) => s.id !== String(id)); closeChildWin(String(id)); },
+  toggle({ id }) { const s = site(id); if (s) { s.active = !s.active; if (s.active) s.minimized = false; } },
+  standby({ id }) { const s = site(id); if (s) s.running = !s.running; },
+  open({ id }) { const s = site(id); if (s) { s.running = true; s.active = true; s.minimized = false; } },
+  minimize({ id }) { const s = site(id); if (s) s.minimized = !s.minimized; },
+  reload({ id }) { clearReconnect(String(id)); const s = site(id); const v = views.get(String(id)); if (v && s) v.webContents.isCrashed() ? v.webContents.loadURL(s.url).catch(() => {}) : v.webContents.reload(); },
+  home({ id }) { const s = site(id); const v = views.get(String(id)); if (s && v) v.webContents.loadURL(s.url).catch(() => {}); },
+  mute({ id }) { const s = site(id); if (!s) return; s.muted = !s.muted; views.get(s.id)?.webContents.setAudioMuted(s.muted); },
+  zoom({ id, delta }) {
+    const s = site(id); if (!s) return;
+    s.autoFit = false;
+    s.zoom = Math.min(3, Math.max(0.25, Math.round((s.zoom + Number(delta)) * 100) / 100));
+    applyZoom(s, views.get(s.id));
+  },
+  fit({ id }) {
+    const s = site(id); if (!s) return;
+    s.autoFit = !s.autoFit;
+    if (!s.autoFit) { s.zoom = 1; applyZoom(s, views.get(s.id)); }
+  },
+  move({ id, delta }) {
+    const i = state.sites.findIndex((s) => s.id === String(id)), j = i + Number(delta);
+    if (i < 0 || j < 0 || j >= state.sites.length) return;
+    [state.sites[i], state.sites[j]] = [state.sites[j], state.sites[i]];
+  },
+  solo({ id }) { soloId = soloId === String(id) ? null : String(id); },
+  feature({ id }) { state.featuredId = String(id); if (state.layout !== 'destaque') state.layout = 'destaque'; },
+  async clear({ id }) {
+    const ses = session.fromPartition(partitionOf(String(id)));
+    await ses.clearStorageData(); await ses.clearCache();
+    views.get(String(id))?.webContents.reload();
+  },
+  external({ id }) { const s = site(id); if (s && /^https?:/i.test(s.url)) shell.openExternal(s.url); },
+  async testIp({ id }) {
+    const s = site(id); if (!s) return;
+    lastIp[s.id] = 'testando…'; sendState();
+    await applyProxy(s);
+    const r = await testIp(s);
+    lastIp[s.id] = r.ip ? 'IP: ' + r.ip : 'Falhou: ' + r.error;
+  },
+  columns({ value }) { state.columns = value === 'auto' ? 'auto' : Math.max(1, Math.min(12, Number(value) || 1)); },
+  layout({ value }) { if (LAYOUTS.includes(value)) state.layout = value; soloId = null; },
+  aspect({ value }) { if (Object.hasOwn(ASPECTS, value)) state.aspect = value; },
+  borderless() {
+    state.borderless = !state.borderless;
+    // Janelas separadas precisam ser recriadas para tirar/colocar a moldura.
+    for (const id of [...childWins.keys()]) { const v = views.get(id); if (v) detach(v); closeChildWin(id); }
+  },
+  fitWidth({ value }) { state.fitWidth = Math.max(320, Math.min(4000, Number(value) || 1280)); },
+  sidebar() { if (soloId) soloId = null; else state.sidebarOpen = !state.sidebarOpen; },
+  rightClickFocus() { state.rightClickFocus = !state.rightClickFocus; },
+  unsolo() { soloId = null; },
+  autoReconnect() {
+    state.autoReconnect = !state.autoReconnect;
+    if (!state.autoReconnect) for (const id of Object.keys(reconnect)) clearReconnect(id);
+  },
+  tray() { toTray(); },
+  async loginNow({ id }) {
+    const v = views.get(String(id));
+    if (!v) { loginStatus[String(id)] = 'Abra o jogo primeiro'; return; }
+    await v.autologin.now();
+  },
+  openAtLogin() { state.openAtLogin = !state.openAtLogin; applyLoginItem(); },
+  startHidden() { state.startHidden = !state.startHidden; applyLoginItem(); },
+  checkUpdate() { updater.check(true); },
+  installUpdate() { updater.install(); },
+  muteAll() {
+    const m = state.sites.some((s) => !s.muted);
+    for (const s of state.sites) { s.muted = m; views.get(s.id)?.webContents.setAudioMuted(m); }
+  },
+  reloadAll() { for (const v of views.values()) v.webContents.reload(); },
+  standbyAll({ value }) { for (const s of state.sites) if (s.active) s.running = !value; }
+};
+
+ipcMain.handle('cmd', async (_e, name, args = {}) => {
+  if (!Object.hasOwn(commands, name)) return;
+  await commands[name](args || {});
+  save();
+  syncViews();
+});
+
+function applyLoginItem() {
+  if (process.platform !== 'win32' && process.platform !== 'darwin') return;
+  app.setLoginItemSettings({ openAtLogin: state.openAtLogin, args: state.startHidden ? ['--oculto'] : [] });
+}
+
+Menu.setApplicationMenu(null);
+app.whenReady().then(async () => {
+  state = loadState();
+  // Autoinicialização: contas marcadas abrem sozinhas; as outras começam em espera.
+  for (const s of state.sites) s.running = s.autoStart;
+  await Promise.all(state.sites.map((s) => applyProxy(s).catch(() => {})));
+  createWindow();
+  updater.start(() => win);
+  applyLoginItem();
+  // Aberto pelo Windows com "iniciar escondido": vai direto para a bandeja.
+  if (process.argv.includes('--oculto')) win.webContents.once('did-finish-load', () => toTray());
+});
+app.on('window-all-closed', () => app.quit());

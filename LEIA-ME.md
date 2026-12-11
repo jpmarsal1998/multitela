@@ -1,0 +1,60 @@
+# MultiTela
+
+Vários jogos e contas lado a lado, cada conta com **login e cookies isolados**, sem limite de telas.
+
+## Contas por jogo (barra lateral)
+- Cole o endereço do jogo (opcional: nome do jogo e da conta) e clique **+ Adicionar conta**.
+- As contas ficam agrupadas por jogo, com "N jogando · M salvas".
+- **+ Conta** no grupo cria outra conta do mesmo jogo, com login separado.
+- Em cada conta: **Ver** (só ela na tela; clique de novo para voltar), **✎** (editar),
+  **_** (minimizar: continua rodando escondida) e **⏻** (abrir ou colocar **em espera**).
+- **Em espera = 0 MB de memória.** O login continua salvo. No painel aparece "▶ Abrir jogo".
+- No ✎: nome, jogo, endereço, **número do painel**, tirar/pôr na tela, texto de queda,
+  proxy, Testar IP, Destacar, Limpar login e Excluir.
+- Duplo clique no nome do jogo renomeia o grupo.
+
+## Login automático e autoinicialização (✎ de cada conta)
+- **Login automático**: guarde usuário e senha da conta e marque "Entrar sozinho". Quando a tela de login
+  do jogo aparecer (ao abrir, ao reconectar ou se a sessão cair), o app preenche e clica em Entrar.
+  - Só preenche no site do próprio jogo (ou no domínio de login informado em "Avançado").
+  - Depois de 3 tentativas seguidas sem sucesso ele pausa, para não bloquear a conta.
+  - "Entrar agora" testa na hora. Em "Avançado" dá para indicar os campos se o site for diferente.
+  - A senha fica criptografada pelo Windows e nunca aparece na tela.
+  - Não funciona em login desenhado dentro do jogo (canvas) nem com captcha.
+- **Abrir sozinha quando o MultiTela iniciar**: desmarcado = a conta começa em espera.
+- Aba Tela: **Iniciar com o Windows** (e, se quiser, já escondido na bandeja).
+
+## Tela
+- **Layout**: Grade, Destaque (uma tela grande + as outras ao lado) ou Janelas (cada jogo na sua janela do Windows).
+- **Proporção**: Livre, 16:9, 16:10, 4:3 ou 21:9 (o jogo não estica).
+- **⤢ Ajuste automático**: zoom para o jogo caber no painel (use "Largura p/ ajuste" = largura em que o jogo foi feito).
+- **Sem bordas**: tira as barras e os espaços entre os painéis.
+- **Bandeja**: esconde o app perto do relógio do Windows; os jogos continuam rodando.
+
+## Reconexão automática (caixa "Reconectar")
+Recarrega sozinho se a página cair, travar por 30 s ou ficar sem internet
+(tentativas em 5 s, 10 s, 20 s, 40 s e depois a cada 60 s).
+Opcional: em ✎, "Recarregar se aparecer o texto…" (ex.: `Desconectado`). O app procura esse texto a cada 20 s.
+
+## Proxy (IP diferente por conta)
+Em ✎ → Proxy: HTTP/HTTPS (com usuário e senha) ou SOCKS5 (sem senha).
+O botão **Testar IP** mostra o IP que aquela conta está usando. A senha fica criptografada pelo Windows.
+
+## Segundo plano e destaque
+- Minimizar uma conta, ir para a **Bandeja** ou minimizar o Windows não pausa os jogos.
+- **Botão direito numa tela**: ela ocupa a tela toda. Botão direito de novo ou **Esc**: volta.
+  (Dá para desligar na aba Tela. Jogos que usam o botão direito não são afetados.)
+
+## Atualizações
+O rodapé mostra a versão e se está atualizada. O app procura versão nova ao abrir e a cada 3 horas,
+baixa sozinho e mostra **"Reiniciar e atualizar"**. As versões ficam nas Releases do GitHub
+(`jpmarsal1998/multitela`). Para lançar uma versão: aumente `version` no `package.json`, envie o código e crie a tag `vX.Y.Z`;
+o GitHub Actions (`.github/workflows/release.yml`) monta o instalador no Windows e publica.
+
+## Rodar a partir do código
+    npm install
+    npm start
+
+## Gerar o instalador do Windows
+    npm run dist:win      (no Windows; no Linux precisa de wine)
+    npm run dist:zip      (versão .zip, funciona em qualquer sistema)

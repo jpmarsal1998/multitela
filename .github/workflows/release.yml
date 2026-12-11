@@ -1,0 +1,26 @@
+# Gera o instalador no Windows e publica a atualização nas Releases do GitHub.
+# Para lançar uma versão nova: aumente "version" no package.json e crie a tag
+# correspondente (ex.: v1.3.1). O app instalado baixa a atualização sozinho.
+name: Publicar versão
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx electron-builder --win nsis --x64 --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

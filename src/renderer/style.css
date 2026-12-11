@@ -1,0 +1,132 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #14161b; color: #e6e8ee;
+  font: 13px/1.35 "Segoe UI", system-ui, sans-serif; overflow: hidden; }
+button, select, input { font: inherit; color: inherit; }
+button, select { background: #262a33; border: 1px solid #353a46; border-radius: 6px;
+  padding: 4px 9px; cursor: pointer; }
+button:hover { background: #313643; }
+button.primary { background: #2b5a85; border-color: #3a74a8; }
+button.danger { color: #ff8a8a; }
+input { background: #0f1115; border: 1px solid #2a2e38; border-radius: 6px; padding: 5px 8px; width: 100%; min-width: 0; }
+.hint { color: #7d8392; font-size: 11px; margin: 4px 0; }
+
+/* ---------- Barra lateral (largura igual a SIDEBAR_OPEN/CLOSED no main.js) ---------- */
+#sidebar { position: fixed; left: 0; top: 0; bottom: 0; width: 320px; background: #1b1e25;
+  border-right: 1px solid #2a2e38; display: flex; flex-direction: column; z-index: 3; }
+#sidebar.closed { width: 34px; }
+#sidebar.closed .content { display: none; }
+.collapse { position: absolute; top: 6px; right: 4px; padding: 2px 7px; z-index: 2; }
+#sidebar.closed .collapse { right: 3px; }
+.content { display: flex; flex-direction: column; gap: 7px; padding: 8px 10px; height: 100%; min-height: 0; }
+.brand { color: #7cc4ff; font-size: 15px; line-height: 26px; }
+#addForm { display: flex; flex-direction: column; gap: 5px; }
+.row { display: flex; gap: 6px; align-items: center; }
+.row > button, .row > select { flex: 1; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 8px; }
+.grid2 label { display: flex; flex-direction: column; gap: 2px; color: #a8adbb; font-size: 11px; }
+.grid2 select, .grid2 input { padding: 3px 6px; }
+.check { display: flex; align-items: center; gap: 6px; color: #a8adbb; flex: 1; }
+.check input { width: auto; }
+
+.mini { display: flex; align-items: center; gap: 4px; color: #a8adbb; font-size: 11px; }
+.mini select { padding: 2px 4px; }
+
+#list { list-style: none; margin: 0; padding: 0;
+  display: flex; flex-direction: column; gap: 8px; }
+.group { border: 1px solid #2a2e38; border-left: 3px solid #3a74a8; border-radius: 8px; overflow: hidden; background: #14161b; }
+.ghead { display: flex; align-items: center; gap: 6px; padding: 6px 8px; background: #181b22; }
+.gname { flex: 1; font-weight: 700; color: #7fe0c0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: default; }
+.gcount { color: #7d8392; font-size: 10px; white-space: nowrap; }
+.ghead button { padding: 1px 7px; font-size: 11px; }
+.accounts { list-style: none; margin: 0; padding: 0; }
+.item { border-top: 1px solid #2a2e38; padding: 6px 8px; }
+.item.hidden-site { opacity: .55; }
+.item.is-solo { background: #172131; }
+.acc { display: flex; align-items: center; gap: 6px; }
+.info { flex: 1; min-width: 0; }
+.nameline { display: flex; gap: 6px; align-items: baseline; }
+.name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.mem { color: #7d8392; font-size: 10px; white-space: nowrap; }
+.statusline { display: flex; gap: 6px; align-items: center; margin-top: 2px; min-width: 0; }
+.statusline .ipinfo { color: #7d8392; font-size: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item .chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.btns { display: flex; gap: 3px; flex: none; }
+.btns button { padding: 1px 0; min-width: 26px; font-size: 11px; height: 24px; }
+.btns .solo { padding: 1px 6px; }
+.solo.on { color: #7cc4ff; border-color: #3a74a8; }
+.standby.on { color: #4fd18b; border-color: #2f6b4d; }
+.min.on { color: #ffc45c; border-color: #6b5a2f; }
+.more { display: flex; flex-direction: column; gap: 5px; margin-top: 6px; }
+.more[hidden] { display: none; }
+fieldset { border: 1px solid #2a2e38; border-radius: 6px; padding: 4px 6px 6px; margin: 0;
+  display: flex; flex-direction: column; gap: 5px; }
+legend { color: #a8adbb; font-size: 11px; padding: 0 4px; }
+.pPort { width: 80px; flex: none; }
+.proxyFields[hidden] { display: none; }
+footer { display: flex; flex-direction: column; gap: 4px; border-top: 1px solid #2a2e38; padding-top: 6px; flex: none; }
+#stats { color: #a8adbb; font-size: 11px; }
+.upd { font-size: 11px; padding: 3px 8px; text-align: left; }
+.upd.ok { color: #7fe0a8; }
+.upd.busy { color: #7cc4ff; }
+.upd.ready { background: #1d4a33; border-color: #2f7a52; color: #c9ffe0; font-weight: 600; }
+.upd.err { color: #ffb0b0; }
+
+/* ---------- Abas e rolagem ---------- */
+.tabs { display: flex; gap: 4px; flex: none; }
+.tabs button { flex: 1; padding: 6px; font-weight: 600; background: #181b22; }
+.tabs button.on { background: #24324a; border-color: #3a74a8; color: #cfe6ff; }
+.tab { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 7px; }
+.tab[hidden] { display: none; }
+/* Barra de rolagem sempre visível (abas, lista de contas e editor com proxy). */
+.scroll { overflow-y: scroll; padding-right: 4px; scrollbar-gutter: stable; }
+.scroll::-webkit-scrollbar { width: 10px; }
+.scroll::-webkit-scrollbar-track { background: #14161b; border-radius: 6px; }
+.scroll::-webkit-scrollbar-thumb { background: #3a4150; border-radius: 6px; border: 2px solid #14161b; min-height: 40px; }
+.scroll::-webkit-scrollbar-thumb:hover { background: #4d5668; }
+.scroll::-webkit-scrollbar-button:single-button { display: block; height: 10px; background: #1b1e25; }
+#tab-contas #list { overflow: visible; flex: none; }
+#tab-contas #addForm { flex: none; }
+
+/* ---------- Editor de conta ---------- */
+.edhead { display: flex; align-items: center; gap: 8px; flex: none; position: sticky; top: 0; background: #1b1e25; padding-bottom: 4px; z-index: 1; }
+.edtitle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.edbody { display: flex; flex-direction: column; gap: 6px; }
+.edip { margin: 0; }
+
+/* Selo de estado do jogo */
+.chip { font-size: 10px; padding: 1px 7px; border-radius: 10px; white-space: nowrap;
+  background: #1d3a2b; color: #7fe0a8; }
+.chip::before { content: "● "; }
+.chip.off { background: #2a2e38; color: #a8adbb; }
+.chip.warn { background: #3a1d1d; color: #ff9f9f; max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
+.chip.min { background: #3a321d; color: #ffd27f; }
+
+/* ---------- Painéis (as páginas dos jogos ficam por cima do "body" de cada um) ---------- */
+#panesLayer { position: fixed; inset: 0; z-index: 1; }
+.pbar { position: fixed; height: 26px; display: flex; align-items: center; gap: 3px; padding: 0 4px;
+  background: #1b1e25; border: 1px solid #2a2e38; border-bottom: none; border-radius: 6px 6px 0 0; overflow: hidden; }
+.pbar button { padding: 0 6px; font-size: 12px; height: 20px; line-height: 18px; }
+.pbar .pname { font-weight: 600; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.pbar .spacer { flex: 1; }
+.pbar .zoom { color: #a8adbb; font-size: 11px; min-width: 34px; text-align: center; }
+.pbar .fit.on, .pbar .solo.on, .pbar .feat.on { color: #7cc4ff; border-color: #3a74a8; }
+.pbar .chip { max-width: 140px; overflow: hidden; text-overflow: ellipsis; flex: none; }
+/* Barra estreita: o status vira só a bolinha colorida e somem os controles menos usados. */
+.pbar.narrow .chip { font-size: 0; padding: 0 3px; }
+.pbar.narrow .chip::before { font-size: 10px; content: "●"; }
+.pbar.narrow .zoom, .pbar.narrow [data-act="zoomIn"], .pbar.narrow [data-act="zoomOut"], .pbar.narrow .fit { display: none; }
+.pbar.tiny .pname, .pbar.tiny [data-act="reload"], .pbar.tiny .feat, .pbar.tiny .solo { display: none; }
+.pbody { position: fixed; overflow: hidden; background: #0f1115; border: 1px solid #2a2e38; border-top: none;
+  display: flex; align-items: center; justify-content: center; }
+.standbyCard { text-align: center; color: #a8adbb; }
+.standbyCard .big { font-size: 28px; opacity: .6; }
+.standbyCard button { margin-top: 8px; }
+.message { position: fixed; color: #a8adbb; text-align: center; max-width: 420px; }
+.pbody.small .hint, .pbody.small .big { display: none; }
+.pbody.small .standbyCard button { margin-top: 4px; padding: 2px 8px; }
+.item.editing { background: #172131; }
+details { color: #a8adbb; font-size: 11px; display: flex; flex-direction: column; gap: 5px; }
+details[open] { display: flex; }
+details summary { cursor: pointer; margin-bottom: 4px; }
+details input { margin-bottom: 4px; }
+.lStatus { margin: 0; }

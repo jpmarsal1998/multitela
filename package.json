@@ -1,0 +1,62 @@
+{
+  "name": "multitela",
+  "version": "1.4.0",
+  "description": "Vários painéis de navegador lado a lado, cada um com sessão isolada, sem limite de telas",
+  "main": "src/main.js",
+  "author": "MultiTela",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win nsis --x64 --publish never",
+    "release": "electron-builder --win nsis --x64 --publish always",
+    "dist:zip": "electron-builder --win zip --x64 --publish never"
+  },
+  "build": {
+    "appId": "local.multitela.app",
+    "productName": "MultiTela",
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "MultiTela-Setup-${version}.${ext}",
+      "shortcutName": "MultiTela",
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "deleteAppDataOnUninstall": false,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "jpmarsal1998",
+        "repo": "multitela",
+        "releaseType": "release"
+      }
+    ]
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jpmarsal1998/multitela.git"
+  }
+}
