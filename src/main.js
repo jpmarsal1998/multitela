@@ -459,10 +459,28 @@ function autoFit(s, view) {
   if (z !== s.zoom) { s.zoom = z; applyZoom(s, view); save(); }
 }
 
+// Colunas automáticas: testa todas e fica com a que deixa cada jogo MAIOR
+// (área útil na proporção do jogo, descontando a barra). Empate: menos espaços vazios.
+function bestCols(area, n, gap) {
+  const ratio = ASPECTS[state.aspect] || 16 / 9;
+  const barH = state.borderless ? 0 : BAR_H;
+  let best = 1, bestScore = -1;
+  for (let cols = 1; cols <= n; cols++) {
+    const rows = Math.ceil(n / cols);
+    const cw = (area.w - gap * (cols + 1)) / cols;
+    const ch = (area.h - gap * (rows + 1)) / rows - barH;
+    if (cw <= 0 || ch <= 0) continue;
+    const w = Math.min(cw, ch * ratio);
+    const score = w * (w / ratio) - (cols * rows - n) * 1e-3;
+    if (score > bestScore + 1) { best = cols; bestScore = score; }
+  }
+  return best;
+}
+
 function gridCells(area, n, colsWanted) {
   if (n === 0) return [];
   const gap = state.borderless ? 0 : GAP;
-  const cols = Math.min(n, colsWanted === 'auto' ? Math.ceil(Math.sqrt(n * (area.w / area.h) / (16 / 9))) || 1 : Number(colsWanted));
+  const cols = Math.min(n, colsWanted === 'auto' ? bestCols(area, n, gap) : Number(colsWanted));
   const rows = Math.ceil(n / cols);
   const cw = (area.w - gap * (cols + 1)) / cols;
   const ch = (area.h - gap * (rows + 1)) / rows;
