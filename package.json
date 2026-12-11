@@ -1,6 +1,6 @@
 {
   "name": "multitela",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Vários painéis de navegador lado a lado, cada um com sessão isolada, sem limite de telas",
   "main": "src/main.js",
   "author": "MultiTela",
@@ -8,7 +8,7 @@
   "scripts": {
     "start": "electron .",
     "dist:win": "electron-builder --win nsis --x64 --publish never",
-    "release": "electron-builder --win nsis --x64 --publish always",
+    "release": "electron-builder --win nsis zip --x64 --publish always",
     "dist:zip": "electron-builder --win zip --x64 --publish never"
   },
   "build": {

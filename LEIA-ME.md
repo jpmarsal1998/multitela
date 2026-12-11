@@ -1,5 +1,11 @@
 # MultiTela
 
+## Baixar
+- **Instalador (recomendado, atualiza sozinho):** [MultiTela-Setup.exe](https://github.com/jpmarsal1998/multitela/releases/latest)
+- **Versão .zip (sem instalar):** na mesma página, arquivo `MultiTela-x.y.z-win.zip`
+- Todas as versões: [Releases](https://github.com/jpmarsal1998/multitela/releases)
+
+
 Vários jogos e contas lado a lado, cada conta com **login e cookies isolados**, sem limite de telas.
 
 ## Contas por jogo (barra lateral)
