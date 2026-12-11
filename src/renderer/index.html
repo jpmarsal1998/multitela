@@ -2,13 +2,16 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:">
   <title>MultiTela</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <nav id="rail" aria-label="Jogos">
+    <button id="toggleSidebar" class="railBtn menu" title="Recolher/abrir a lista de contas">☰</button>
+    <div id="gameRail" class="railList"></div>
+  </nav>
   <aside id="sidebar">
-    <button id="toggleSidebar" class="collapse" title="Recolher/abrir a barra lateral">☰</button>
     <div class="content">
       <header><strong class="brand">MultiTela</strong></header>
       <nav class="tabs">

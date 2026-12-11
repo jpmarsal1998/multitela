@@ -19,6 +19,17 @@ Vários jogos e contas lado a lado, cada conta com **login e cookies isolados**,
   proxy, Testar IP, Destacar, Limpar login e Excluir.
 - Duplo clique no nome do jogo renomeia o grupo.
 
+## Jogos separados (barra de jogos, à esquerda)
+- Cada jogo ganha um botão com o ícone do site; o número verde mostra quantas contas estão jogando.
+- Clicar num jogo mostra **só as telas daquele jogo**. Os outros jogos **continuam rodando** escondidos.
+- **▦ Todos** junta tudo na mesma tela, como antes.
+- Abrir/Ver uma conta de outro jogo troca para aquele jogo sozinho.
+
+## Verificação anti-robô (Cloudflare, reCAPTCHA)
+- No FPS **Automático** o app não mexe em nada dentro da página, e as páginas de verificação nunca são tocadas.
+- Se a verificação falhar com um FPS escolhido (60, 144...), deixe aquele jogo em **Automático** (✎ → FPS desta conta), faça a verificação e volte.
+- Proxy ruim ou de datacenter também faz a verificação falhar: teste sem proxy.
+
 ## Login automático e autoinicialização (✎ de cada conta)
 - **Login automático**: guarde usuário e senha da conta e marque "Entrar sozinho". Quando a tela de login
   do jogo aparecer (ao abrir, ao reconectar ou se a sessão cair), o app preenche e clica em Entrar.
@@ -54,6 +65,7 @@ O botão **Testar IP** mostra o IP que aquela conta está usando. A senha fica c
 - **Fixar FPS no valor escolhido**: roda sem sincronia de tela e entrega exatamente o valor, qualquer que seja o monitor (reinicia uma vez).
 - **FPS por conta** (✎ da conta): cada conta pode ter o próprio valor (ex.: contas de fundo em 30) ou seguir o geral.
 - O FPS real de cada conta aparece ao lado da memória, e a média no rodapé.
+- **CPU**: cada quadro custa CPU. 90 FPS gasta ~50% mais que 60. Para gastar menos, use 60 e deixe as contas de fundo em 30.
 
 ## Segundo plano e destaque
 - Minimizar uma conta, ir para a **Bandeja** ou minimizar o Windows não pausa os jogos.

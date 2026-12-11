@@ -29,12 +29,69 @@ function slotOf(id) {
   return p && p.slot ? p.slot : null;
 }
 
+// Jogo mostrado na tela agora ('' = todos).
+function currentGame() {
+  const g = state.viewGame;
+  return g && state.sites.some((s) => s.game === g) ? g : '';
+}
+
 function statusText(s) {
   const st = status(s);
   if (st.text !== 'Jogo aberto') return st;
   if (state.layout === 'janelas') return { text: 'Jogando · janela', cls: '' };
   const slot = slotOf(s.id);
+  if (!slot && currentGame() && s.game !== currentGame()) return { text: 'Jogando · em 2º plano', cls: '' };
   return { text: slot ? `Jogando · painel ${slot}` : 'Jogando', cls: '' };
+}
+
+// ---------- Barra de jogos (um botão por jogo, como abas) ----------
+const railBtns = new Map();
+function initials(name) {
+  const w = String(name).replace(/\.(com|io|net|org|gg|br|app|online)\b.*$/i, '').split(/[\s._-]+/).filter(Boolean);
+  return ((w[0] || '?')[0] + (w[1] ? w[1][0] : (w[0] || '')[1] || '')).toUpperCase();
+}
+function hue(name) { let h = 0; for (const c of String(name)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; }
+function railButton(key, label, title) {
+  let b = railBtns.get(key);
+  if (!b) {
+    b = document.createElement('button');
+    b.className = 'railBtn';
+    b.dataset.game = key;
+    b.addEventListener('click', () => cmd('viewGame', { value: b.dataset.game }));
+    railBtns.set(key, b);
+  }
+  b.title = title;
+  return b;
+}
+function renderRail() {
+  const games = [...new Set(state.sites.map((s) => s.game))];
+  const cur = currentGame();
+  const out = [];
+  if (games.length > 1) {
+    const all = railButton('', '', 'Todos os jogos juntos');
+    all.textContent = '▦';
+    all.classList.toggle('on', !cur);
+    out.push(all, Object.assign(document.createElement('div'), { className: 'railSep' }));
+  }
+  for (const game of games) {
+    const sites = state.sites.filter((s) => s.game === game);
+    const playing = sites.filter((s) => state.running.includes(s.id)).length;
+    const b = railButton(game, game, `${game} — ${playing} jogando · ${sites.length} salva${sites.length === 1 ? '' : 's'}`);
+    const icon = state.gameIcons?.[game];
+    const key = (icon ? 'i' : 't') + (icon || initials(game)) + '|' + playing;
+    if (b.dataset.key !== key) {
+      b.dataset.key = key;
+      b.replaceChildren();
+      if (icon) { const img = document.createElement('img'); img.src = icon; img.alt = ''; b.append(img); }
+      else { b.textContent = initials(game); b.style.color = `hsl(${hue(game)} 70% 70%)`; }
+      if (playing) b.append(Object.assign(document.createElement('span'), { className: 'badge', textContent: String(playing) }));
+    }
+    b.classList.toggle('on', game === cur || games.length === 1);
+    b.classList.toggle('sleep', !playing);
+    out.push(b);
+  }
+  for (const k of [...railBtns.keys()]) if (k && !games.includes(k)) railBtns.delete(k);
+  $('gameRail').replaceChildren(...out);
 }
 
 function fillForm(li, s) {
@@ -43,7 +100,7 @@ function fillForm(li, s) {
   li.querySelector('.editUrl').value = s.url;
   li.querySelector('.watchText').value = s.watchText || '';
   const pos = li.querySelector('.editPos');
-  const n = state.sites.filter((x) => x.active && x.url && !x.minimized).length + (s.active && !s.minimized ? 0 : 1);
+  const n = state.sites.filter((x) => x.active && x.url && !x.minimized && (!currentGame() || x.game === s.game)).length + (s.active && !s.minimized ? 0 : 1);
   pos.replaceChildren(...[...Array(Math.max(1, n))].map((_, i) => new Option(String(i + 1), String(i + 1))));
   pos.value = String(slotOf(s.id) || n);
   li.querySelector('.autoStart').checked = s.autoStart;
@@ -163,6 +220,9 @@ function renderSidebar() {
   [...byGame].forEach(([game, sites], i) => {
     const g = renderGroup(game, sites);
     if (list.children[i] !== g) list.insertBefore(g, list.children[i] || null);
+    // Separado por jogo: a lista mostra só o jogo escolhido na barra de jogos.
+    g.hidden = !!currentGame() && game !== currentGame();
+    g.classList.toggle('current', !!currentGame() && game === currentGame());
   });
   // Contas que mudaram de jogo: tira do grupo antigo.
   for (const g of groups.values()) {
@@ -266,7 +326,7 @@ function renderPanes() {
   if (panes.mode === 'janelas') {
     const msg = document.createElement('div');
     msg.className = 'message';
-    const left = state.sidebarOpen && !state.soloId ? 320 : 34;
+    const left = state.sidebarOpen && !state.soloId ? 366 : 46;
     msg.style.left = (left + 40) + 'px';
     msg.style.top = '40px';
     msg.textContent = 'Modo Janelas: cada jogo aberto fica na sua própria janela. ' +
@@ -315,6 +375,7 @@ function renderPanes() {
 
 function render() {
   if (!state) return;
+  renderRail();
   renderSidebar();
   renderPanes();
 }

@@ -1,9 +1,22 @@
 'use strict';
 // Roda em cada página de jogo (e iframes) antes do código do jogo.
-// Controla quantos quadros por segundo o jogo desenha (requestAnimationFrame)
-// e conta os quadros para mostrar o FPS real na barra lateral.
+//  - Limite de FPS: só é instalado quando o usuário escolhe um valor (60, 144, ...).
+//    No "Automático" a página fica 100% original — verificações anti-robô
+//    (Cloudflare, reCAPTCHA, hCaptcha) recusam páginas com funções alteradas.
+//  - Medidor de FPS: conta quadros num "mundo isolado" (invisível para a página).
 // Não expõe nada do app para a página.
 const { ipcRenderer, webFrame } = require('electron');
+
+// Páginas de verificação nunca são tocadas.
+const CAPTCHA = /(^|\.)(challenges\.cloudflare\.com|hcaptcha\.com|recaptcha\.net|arkoselabs\.com|funcaptcha\.com)$/i;
+function isCaptcha() {
+  try {
+    const h = location.hostname;
+    if (CAPTCHA.test(h)) return true;
+    if (/(^|\.)(google\.com|gstatic\.com)$/i.test(h) && /recaptcha/i.test(location.pathname)) return true;
+    return /\/cdn-cgi\/challenge-platform\//.test(location.pathname);
+  } catch (_) { return false; }
+}
 
 const LIMITER = `(() => {
   if (window.__mtRaf) return;
@@ -40,12 +53,43 @@ const LIMITER = `(() => {
   window.cancelAnimationFrame = function (id) { queue.delete(id); };
 })();`;
 
-const num = (m) => Math.max(0, Number(m && typeof m === 'object' ? m.fps : m) || 0);
-function setFps(m) {
-  webFrame.executeJavaScript(`window.__mtFps = ${num(m)};`).catch(() => {});
-}
+if (!isCaptcha()) {
+  let installed = false;
+  const num = (m) => Math.max(0, Number(m && typeof m === 'object' ? m.fps : m) || 0);
+  const wantsLimit = (m) => !!(m && typeof m === 'object' && m.limit);
+  function apply(m) {
+    const code = `window.__mtFps = ${num(m)};`;
+    if (!installed && wantsLimit(m)) {
+      installed = true;
+      webFrame.executeJavaScript(code + LIMITER).catch(() => {});
+    } else if (installed) {
+      webFrame.executeJavaScript(code).catch(() => {});
+    }
+  }
+  let first = null;
+  try { first = ipcRenderer.sendSync('mt:fps'); } catch (_) { /* sem limite */ }
+  apply(first);
+  ipcRenderer.on('mt:fps', (_e, m) => apply(m));
 
-let first = 0;
-try { first = ipcRenderer.sendSync('mt:fps'); } catch (_) { /* sem limite */ }
-webFrame.executeJavaScript(`window.__mtFps = ${num(first)};` + LIMITER).catch(() => {});
-ipcRenderer.on('mt:fps', (_e, m) => setFps(m));
+  // Medição de FPS (o app pede a cada poucos segundos).
+  const SAMPLE_MS = 600;
+  ipcRenderer.on('mt:measure', () => {
+    // Iframes pequenos (anúncios, botões) não interessam.
+    if (window !== window.top && window.innerWidth * window.innerHeight < 300 * 200) return;
+    if (installed) {
+      const read = () => webFrame.executeJavaScript('window.__mtFrames|0').catch(() => 0);
+      read().then((a) => setTimeout(() => read().then((b) => {
+        ipcRenderer.send('mt:measured', Math.round((b - a) * 1000 / SAMPLE_MS));
+      }), SAMPLE_MS));
+      return;
+    }
+    let n = 0, t0 = 0;
+    const tick = (ts) => {
+      if (!t0) t0 = ts;
+      else n++;
+      if (ts - t0 >= SAMPLE_MS) { ipcRenderer.send('mt:measured', Math.round(n * 1000 / (ts - t0))); return; }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+}

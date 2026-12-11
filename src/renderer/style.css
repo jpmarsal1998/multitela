@@ -11,12 +11,27 @@ input { background: #0f1115; border: 1px solid #2a2e38; border-radius: 6px; padd
 .hint { color: #7d8392; font-size: 11px; margin: 4px 0; }
 
 /* ---------- Barra lateral (largura igual a SIDEBAR_OPEN/CLOSED no main.js) ---------- */
-#sidebar { position: fixed; left: 0; top: 0; bottom: 0; width: 320px; background: #1b1e25;
+#rail { position: fixed; left: 0; top: 0; bottom: 0; width: 46px; background: #121419;
+  border-right: 1px solid #2a2e38; display: flex; flex-direction: column; align-items: center;
+  gap: 8px; padding: 6px 0; z-index: 4; }
+.railList { display: flex; flex-direction: column; align-items: center; gap: 8px;
+  overflow-y: auto; overflow-x: hidden; scrollbar-width: none; flex: 1; min-height: 0; padding: 2px 0; }
+.railBtn { position: relative; width: 36px; height: 36px; flex: none; padding: 0; border-radius: 10px;
+  display: flex; align-items: center; justify-content: center; background: #1b1e25; border: 1px solid #2a2e38;
+  font-weight: 700; font-size: 12px; color: #cfd3dc; }
+.railBtn.menu { width: 32px; height: 28px; font-size: 14px; border-radius: 7px; }
+.railBtn img { width: 24px; height: 24px; border-radius: 5px; object-fit: contain; pointer-events: none; }
+.railBtn.on { background: #2b5a85; border-color: #7cc4ff; box-shadow: 0 0 0 2px #2b5a8566; }
+.railBtn.sleep { opacity: .5; }
+.railBtn .badge { position: absolute; right: -5px; bottom: -5px; min-width: 16px; height: 16px; padding: 0 3px;
+  border-radius: 8px; background: #2f8a5b; color: #fff; font-size: 10px; line-height: 16px; text-align: center;
+  border: 2px solid #121419; pointer-events: none; }
+.railSep { width: 24px; height: 1px; background: #2a2e38; flex: none; }
+
+#sidebar { position: fixed; left: 46px; top: 0; bottom: 0; width: 320px; background: #1b1e25;
   border-right: 1px solid #2a2e38; display: flex; flex-direction: column; z-index: 3; }
-#sidebar.closed { width: 34px; }
-#sidebar.closed .content { display: none; }
-.collapse { position: absolute; top: 6px; right: 4px; padding: 2px 7px; z-index: 2; }
-#sidebar.closed .collapse { right: 3px; }
+#sidebar.closed { display: none; }
+.group.current { border-left-color: #7cc4ff; box-shadow: 0 0 0 1px #3a74a8 inset; }
 .content { display: flex; flex-direction: column; gap: 7px; padding: 8px 10px; height: 100%; min-height: 0; }
 .brand { color: #7cc4ff; font-size: 15px; line-height: 26px; }
 #addForm { display: flex; flex-direction: column; gap: 5px; }

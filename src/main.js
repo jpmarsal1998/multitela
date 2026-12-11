@@ -31,8 +31,10 @@ app.userAgentFallback = app.userAgentFallback
 if (!app.requestSingleInstanceLock()) app.quit();
 
 // ---------- Constantes de layout (iguais ao CSS da barra lateral) ----------
-const SIDEBAR_OPEN = 320;
-const SIDEBAR_CLOSED = 34;
+// Barra de jogos (sempre visível) + painel de contas.
+const RAIL_W = 46;
+const SIDEBAR_OPEN = RAIL_W + 320;
+const SIDEBAR_CLOSED = RAIL_W;
 const BAR_H = 26;
 const GAP = 3;
 const ASPECTS = { livre: 0, '16:9': 16 / 9, '16:10': 16 / 10, '4:3': 4 / 3, '21:9': 21 / 9 };
@@ -109,6 +111,20 @@ function cleanLogin(l) {
   };
 }
 
+function cleanIcons(o) {
+  const out = {};
+  if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) {
+    if (typeof v === 'string' && /^data:image\/[\w.+-]+;base64,/.test(v) && v.length < 90000) out[String(k).slice(0, 40)] = v;
+  }
+  return out;
+}
+
+// Jogo que está na tela agora ('' = todos). Se o jogo escolhido não existe mais, mostra todos.
+function currentGame() {
+  const g = state.viewGame;
+  return g && state.sites.some((s) => s.game === g) ? g : '';
+}
+
 function loadState() {
   let data = {};
   try { data = JSON.parse(fs.readFileSync(STATE_FILE(), 'utf8')) || {}; } catch (_) { /* primeira vez */ }
@@ -130,6 +146,9 @@ function loadState() {
     fpsLock: !!data.fpsLock,            // fixar: exato, sem depender do monitor
     monitorHz: Number(data.monitorHz) || 60,
     startHidden: !!data.startHidden,   // ...já escondido na bandeja
+    // Jogo mostrado na tela ('' = todos juntos). Os outros continuam rodando escondidos.
+    viewGame: typeof data.viewGame === 'string' ? data.viewGame : (list[0] ? String(list[0].game || gameFromUrl(list[0].url)) : ''),
+    gameIcons: cleanIcons(data.gameIcons),
     sites: list.map((s) => ({
       id: String(s.id),
       name: String(s.name || 'Conta'),
@@ -302,6 +321,26 @@ function applyZoom(s, view) {
   if (view && !view.webContents.isDestroyed()) view.webContents.setZoomFactor(s.zoom);
 }
 
+// Ícone do jogo na barra de jogos: o favicon do site, guardado uma vez por jogo.
+const iconBusy = new Set();
+async function saveGameIcon(id, icons) {
+  const s = site(id), v = views.get(id);
+  if (!s || !v || state.gameIcons[s.game] || iconBusy.has(s.game)) return;
+  const url = (icons || []).find((u) => /^https?:/i.test(u));
+  if (!url) return;
+  iconBusy.add(s.game);
+  try {
+    const res = await v.webContents.session.fetch(url);
+    const type = (res.headers.get('content-type') || '').split(';')[0].trim();
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (res.ok && /^image\//.test(type) && buf.length > 0 && buf.length < 60000) {
+      state.gameIcons[s.game] = `data:${type};base64,${buf.toString('base64')}`;
+      save(); sendState();
+    }
+  } catch (_) { /* sem ícone: usa as iniciais */ }
+  iconBusy.delete(s.game);
+}
+
 function createView(s) {
   const view = new WebContentsView({
     webPreferences: {
@@ -321,6 +360,7 @@ function createView(s) {
   wc.setAudioMuted(s.muted);
   wc.on('did-finish-load', () => applyZoom(s, view));
   wc.on('did-navigate', () => applyZoom(s, view));
+  wc.on('page-favicon-updated', (_e, icons) => saveGameIcon(s.id, icons));
   wc.setWindowOpenHandler(({ url }) => {
     if (!/^https?:/i.test(url)) return { action: 'deny' };
     // Pop-ups (ex.: login) herdam a sessão (e o proxy) do painel.
@@ -434,6 +474,7 @@ function syncViews() {
   sendState();
 }
 
+let shownNow = new Set(); // ids na tela agora
 function parkOffscreen(v) {
   const b = v.getBounds();
   v.setBounds({ x: -20000, y: 0, width: Math.max(320, b.width), height: Math.max(240, b.height) });
@@ -503,6 +544,8 @@ function layout() {
   // Sites que ocupam lugar na tela: ativos e não minimizados (em espera também aparecem).
   let shown = state.sites.filter((s) => s.active && s.url && !s.minimized);
   if (soloId) shown = shown.filter((s) => s.id === soloId);
+  // Separação por jogo: só o jogo escolhido aparece (janelas: cada uma já é separada).
+  else if (currentGame() && state.layout !== 'janelas') shown = shown.filter((s) => s.game === currentGame());
 
   if (state.layout === 'janelas') {
     for (const s of shown) {
@@ -556,7 +599,23 @@ function layout() {
   // Minimizados / escondidos pelo modo "expandir" continuam rodando em segundo plano:
   // a página vai para fora da área visível (não é escondida), então o jogo não pausa.
   const shownIds = new Set(shown.map((s) => s.id));
-  for (const [id, v] of views) if (!shownIds.has(id) && v.host === win) parkOffscreen(v);
+  // Também vale para quem nunca apareceu (ex.: jogo de outra aba da barra de jogos):
+  // precisa estar preso à janela para o jogo rodar.
+  for (const [id, v] of views) {
+    if (shownIds.has(id) || (v.host && v.host !== win)) continue;
+    if (!v.host) {
+      // Nunca apareceu: o Chromium só "liga" a página depois de ela estar dentro da
+      // janela uma vez. Entra por baixo dos outros painéis por um instante e sai.
+      win.contentView.addChildView(v, 0);
+      v.host = win;
+      v.setBounds({ x: area.x, y: area.y, width: Math.max(320, area.w), height: Math.max(240, area.h) });
+      v.setVisible(true);
+      setTimeout(() => { if (v.host === win && !shownNow.has(id)) parkOffscreen(v); }, 1500);
+      continue;
+    }
+    parkOffscreen(v);
+  }
+  shownNow = shownIds;
   win.webContents.send('panes', { mode: state.layout, barH, panes });
 }
 
@@ -626,21 +685,23 @@ function fromTray() {
 app.on('second-instance', () => { if (win) { fromTray(); if (win.isMinimized()) win.restore(); } });
 
 // ---------- FPS real de cada conta (quadros contados na página) ----------
-const frameSamples = {}; // id -> { frames, t }
 const fpsNow = {};       // id -> fps medido
+// Cada frame da página mede o próprio FPS (sem mexer na página) e responde.
+// Fica o maior valor da rodada: o jogo pode estar dentro de um iframe.
+const fpsRound = {};      // id -> maior valor da rodada atual
+ipcMain.on('mt:measured', (e, n) => {
+  const s = siteOfContents(e.sender);
+  const v = Math.max(0, Math.min(2000, Number(n) || 0));
+  if (s) fpsRound[s.id] = Math.max(fpsRound[s.id] || 0, v);
+});
 function measureFps() {
-  for (const [id, v] of views) {
+  for (const id of Object.keys(fpsRound)) { if (views.has(id)) fpsNow[id] = fpsRound[id]; delete fpsRound[id]; }
+  for (const [, v] of views) {
     const wc = v.webContents;
     if (wc.isDestroyed() || wc.isLoadingMainFrame()) continue;
-    // O jogo pode estar dentro de um iframe: usa o frame que mais desenhou.
-    Promise.all(wc.mainFrame.framesInSubtree.map((f) => f.executeJavaScript('window.__mtFrames|0').catch(() => 0)))
-      .then((list) => Math.max(0, ...list)).then((frames) => {
-      const t = Date.now(), prev = frameSamples[id];
-      frameSamples[id] = { frames, t };
-      if (prev && frames >= prev.frames && t > prev.t) fpsNow[id] = Math.round((frames - prev.frames) * 1000 / (t - prev.t));
-    }).catch(() => {});
+    for (const f of wc.mainFrame.framesInSubtree) { try { f.send('mt:measure'); } catch (_) { /* frame saiu */ } }
   }
-  for (const id of Object.keys(fpsNow)) if (!views.has(id)) { delete fpsNow[id]; delete frameSamples[id]; }
+  for (const id of Object.keys(fpsNow)) if (!views.has(id)) delete fpsNow[id];
   return { ...fpsNow };
 }
 
@@ -669,6 +730,9 @@ function normalizeUrl(text) {
   if (/^https?:\/\//i.test(t)) return t;
   return 'https://' + t;
 }
+// Abrir/ver uma conta de outro jogo troca a tela para aquele jogo.
+function showGameOf(s) { if (s && currentGame() && s.game !== currentGame()) state.viewGame = s.game; }
+
 const commands = {
   add({ name, url, game }) {
     const u = normalizeUrl(url);
@@ -690,12 +754,20 @@ const commands = {
   },
   renameGame({ game, value }) {
     const v = String(value || '').trim().slice(0, 40);
-    if (v) for (const x of state.sites) if (x.game === String(game)) x.game = v;
+    if (!v) return;
+    for (const x of state.sites) if (x.game === String(game)) x.game = v;
+    if (state.viewGame === String(game)) state.viewGame = v;
+    if (state.gameIcons[String(game)]) { state.gameIcons[v] = state.gameIcons[String(game)]; delete state.gameIcons[String(game)]; }
+  },
+  viewGame({ value }) {
+    const v = String(value || '');
+    state.viewGame = v && state.sites.some((s) => s.game === v) ? v : '';
+    soloId = null;
   },
   moveTo({ id, pos }) {
     // pos = número do painel (1, 2, 3…) entre os que aparecem na tela.
     const s = site(id); if (!s) return;
-    const visible = state.sites.filter((x) => x.active && x.url && !x.minimized && x !== s);
+    const visible = state.sites.filter((x) => x.active && x.url && !x.minimized && x !== s && (!currentGame() || x.game === s.game));
     const p = Math.max(1, Math.min(visible.length + 1, parseInt(pos, 10) || 1));
     state.sites.splice(state.sites.indexOf(s), 1);
     const target = visible[p - 1];
@@ -731,9 +803,9 @@ const commands = {
     if (reload) views.get(s.id)?.webContents.loadURL(s.url).catch(() => {});
   },
   remove({ id }) { state.sites = state.sites.filter((s) => s.id !== String(id)); closeChildWin(String(id)); },
-  toggle({ id }) { const s = site(id); if (s) { s.active = !s.active; if (s.active) s.minimized = false; } },
+  toggle({ id }) { const s = site(id); if (s) { s.active = !s.active; if (s.active) { s.minimized = false; showGameOf(s); } } },
   standby({ id }) { const s = site(id); if (s) s.running = !s.running; },
-  open({ id }) { const s = site(id); if (s) { s.running = true; s.active = true; s.minimized = false; } },
+  open({ id }) { const s = site(id); if (s) { s.running = true; s.active = true; s.minimized = false; showGameOf(s); } },
   minimize({ id }) { const s = site(id); if (s) s.minimized = !s.minimized; },
   reload({ id }) { clearReconnect(String(id)); const s = site(id); const v = views.get(String(id)); if (v && s) v.webContents.isCrashed() ? v.webContents.loadURL(s.url).catch(() => {}) : v.webContents.reload(); },
   home({ id }) { const s = site(id); const v = views.get(String(id)); if (s && v) v.webContents.loadURL(s.url).catch(() => {}); },
@@ -754,7 +826,7 @@ const commands = {
     if (i < 0 || j < 0 || j >= state.sites.length) return;
     [state.sites[i], state.sites[j]] = [state.sites[j], state.sites[i]];
   },
-  solo({ id }) { soloId = soloId === String(id) ? null : String(id); },
+  solo({ id }) { soloId = soloId === String(id) ? null : String(id); if (soloId) showGameOf(site(soloId)); },
   feature({ id }) { state.featuredId = String(id); if (state.layout !== 'destaque') state.layout = 'destaque'; },
   async clear({ id }) {
     const ses = session.fromPartition(partitionOf(String(id)));
@@ -817,9 +889,16 @@ const commands = {
 };
 
 // FPS alvo de uma conta: o dela, se tiver; senão o geral. 0 = sem limitador.
+// O limitador só entra na página quando o usuário escolheu um FPS (não "Automático").
+function wantsLimit(s) {
+  const choice = s && s.fps ? s.fps : state.fps;
+  return choice !== 'auto' || UNCAPPED;
+}
 function targetFps(s) {
-  if (s && s.fps) return fpsValue(s.fps, s.fpsCustom);
-  return fpsValue(state.fps, state.fpsCustom);
+  const n = s && s.fps ? fpsValue(s.fps, s.fpsCustom) : fpsValue(state.fps, state.fpsCustom);
+  // Com sincronia de tela, alvo >= monitor = o próprio monitor já limita; segurar quadros
+  // só derrubaria para a metade quando um quadro chega um pouco adiantado.
+  return !UNCAPPED && n >= (Number(state.monitorHz) || 60) ? 0 : n;
 }
 function siteOfContents(wc) {
   for (const [id, v] of views) if (v.webContents === wc) return site(id);
@@ -827,12 +906,12 @@ function siteOfContents(wc) {
 }
 ipcMain.on('mt:fps', (e) => {
   const s = state ? siteOfContents(e.sender) : null;
-  e.returnValue = state ? { fps: targetFps(s), exact: UNCAPPED } : { fps: 0, exact: false };
+  e.returnValue = state ? { fps: targetFps(s), exact: UNCAPPED, limit: wantsLimit(s) } : { fps: 0, exact: false, limit: false };
 });
 function broadcastFps() {
   for (const [id, v] of views) {
     if (v.webContents.isDestroyed()) continue;
-    const msg = { fps: targetFps(site(id)), exact: UNCAPPED };
+    const msg = { fps: targetFps(site(id)), exact: UNCAPPED, limit: wantsLimit(site(id)) };
     for (const f of v.webContents.mainFrame.framesInSubtree) { try { f.send('mt:fps', msg); } catch (_) { /* frame saiu */ } }
   }
 }
