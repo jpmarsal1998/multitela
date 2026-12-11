@@ -370,9 +370,22 @@ function createView(s) {
   wc.on('did-navigate', () => applyZoom(s, view));
   wc.on('page-favicon-updated', (_e, icons) => saveGameIcon(s.id, icons));
   wc.setWindowOpenHandler(({ url }) => {
-    if (!/^https?:/i.test(url)) return { action: 'deny' };
-    // Pop-ups (ex.: login) herdam a sessão (e o proxy) do painel.
-    return { action: 'allow', overrideBrowserWindowOptions: { width: 1000, height: 750, autoHideMenuBar: true, icon: ICON } };
+    // "Entrar com Google/Facebook/Discord" costuma abrir um pop-up em branco (about:blank)
+    // e só depois mandar para a página de login: os dois precisam ser aceitos.
+    if (!/^https?:/i.test(url) && url !== 'about:blank' && url !== '') return { action: 'deny' };
+    // Pop-ups herdam a sessão (e o proxy) do painel, e o login volta para o jogo.
+    return {
+      action: 'allow',
+      overrideBrowserWindowOptions: { width: 520, height: 720, autoHideMenuBar: true, icon: ICON, title: 'Entrar' }
+    };
+  });
+  wc.on('did-create-window', (child) => {
+    // Janelas de login abertas em espera/2º plano aparecem na frente.
+    child.once('ready-to-show', () => { if (!child.isDestroyed()) child.show(); });
+    child.webContents.setWindowOpenHandler(({ url }) =>
+      (/^https?:/i.test(url) || url === 'about:blank' || url === '')
+        ? { action: 'allow', overrideBrowserWindowOptions: { width: 520, height: 720, autoHideMenuBar: true, icon: ICON } }
+        : { action: 'deny' });
   });
   setupReconnect(s, view);
   view.autologin = autologin.attach(wc, () => {
@@ -915,7 +928,8 @@ function siteOfContents(wc) {
 }
 ipcMain.on('mt:fps', (e) => {
   const s = state ? siteOfContents(e.sender) : null;
-  e.returnValue = state ? { fps: targetFps(s), exact: UNCAPPED, limit: wantsLimit(s) } : { fps: 0, exact: false, limit: false };
+  // Pop-ups (login etc.) não são painéis: ficam sem limitador.
+  e.returnValue = state && s ? { fps: targetFps(s), exact: UNCAPPED, limit: wantsLimit(s) } : { fps: 0, exact: false, limit: false };
 });
 function broadcastFps() {
   for (const [id, v] of views) {

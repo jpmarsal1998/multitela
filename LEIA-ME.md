@@ -36,6 +36,11 @@ Vários jogos e contas lado a lado, cada conta com **login e cookies isolados**,
 - **🪶 Economizar RAM**: para PCs com pouca memória.
 - Trocar o modo pede para reiniciar o app.
 
+## Entrar com Google / Facebook / Discord
+- O botão do jogo abre uma janelinha de login; ao terminar ela fecha e o jogo já entra logado.
+- Cada conta tem a própria sessão: dá para usar um Google diferente em cada conta.
+- Se o Google mostrar "Este navegador ou app pode não ser seguro", ele está recusando apps de jogos de propósito: use login por e-mail/senha do jogo, se houver.
+
 ## Login automático e autoinicialização (✎ de cada conta)
 - **Login automático**: guarde usuário e senha da conta e marque "Entrar sozinho". Quando a tela de login
   do jogo aparecer (ao abrir, ao reconectar ou se a sessão cair), o app preenche e clica em Entrar.

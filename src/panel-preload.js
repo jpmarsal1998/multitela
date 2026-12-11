@@ -7,13 +7,15 @@
 // Não expõe nada do app para a página.
 const { ipcRenderer, webFrame } = require('electron');
 
-// Páginas de verificação nunca são tocadas.
+// Páginas de verificação e de login nunca são tocadas.
 const CAPTCHA = /(^|\.)(challenges\.cloudflare\.com|hcaptcha\.com|recaptcha\.net|arkoselabs\.com|funcaptcha\.com)$/i;
 function isCaptcha() {
   try {
     const h = location.hostname;
     if (CAPTCHA.test(h)) return true;
     if (/(^|\.)(google\.com|gstatic\.com)$/i.test(h) && /recaptcha/i.test(location.pathname)) return true;
+    // Páginas de login de terceiros (Google, Apple, Facebook, Discord, Microsoft, Twitch).
+    if (/(^|\.)(accounts\.google\.com|accounts\.youtube\.com|appleid\.apple\.com|facebook\.com|discord\.com|login\.live\.com|login\.microsoftonline\.com|id\.twitch\.tv)$/i.test(h)) return true;
     return /\/cdn-cgi\/challenge-platform\//.test(location.pathname);
   } catch (_) { return false; }
 }
