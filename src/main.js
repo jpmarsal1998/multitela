@@ -757,6 +757,16 @@ function sendState() { if (win) win.webContents.send('state', publicState()); }
 // ---------- Janela principal e bandeja ----------
 const ICON = path.join(__dirname, 'assets', 'icon.png');
 
+function updateMonitorHz() {
+  if (!win || win.isDestroyed() || !state) return;
+  const { screen } = require('electron');
+  const hz = Math.round(screen.getDisplayMatching(win.getBounds()).displayFrequency || 0);
+  if (hz < 30 || hz === state.monitorHz) return;
+  state.monitorHz = hz;
+  save();
+  broadcastFps();
+  sendState();
+}
 function createWindow() {
   win = new BrowserWindow({
     width: 1600, height: 900, minWidth: 640, minHeight: 400,
@@ -770,6 +780,9 @@ function createWindow() {
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   win.webContents.once('did-finish-load', () => syncViews());
   win.on('resize', layout);
+  // Hz do monitor onde a janela está (não o maior entre todos os monitores).
+  win.on('moved', updateMonitorHz);
+  win.once('ready-to-show', updateMonitorHz);
   for (const ev of ['minimize', 'restore', 'hide', 'show']) win.on(ev, () => setTimeout(refreshSeen, 50));
   win.on('closed', () => {
     win = null;
@@ -1168,8 +1181,9 @@ function applyLoginItem() {
 Menu.setApplicationMenu(null);
 app.whenReady().then(async () => {
   state = loadState();
+  // Taxa do monitor principal até a janela abrir (depois: a do monitor onde ela está).
   const { screen } = require('electron');
-  const hz = Math.max(...screen.getAllDisplays().map((d) => Math.round(d.displayFrequency || 0)), 0);
+  const hz = Math.round(screen.getPrimaryDisplay().displayFrequency || 0);
   if (hz >= 30) state.monitorHz = hz;
   // Autoinicialização: contas marcadas abrem sozinhas; as outras começam em espera.
   for (const s of state.sites) s.running = s.autoStart;
@@ -1181,6 +1195,9 @@ app.whenReady().then(async () => {
     syncViews();
   });
   createWindow();
+  screen.on('display-metrics-changed', () => updateMonitorHz());
+  screen.on('display-added', () => updateMonitorHz());
+  screen.on('display-removed', () => updateMonitorHz());
   // Edição de teste: sem atualização automática e sem iniciar com o Windows.
   if (!EDITION) { updater.start(() => win); applyLoginItem(); }
   // Aberto pelo Windows com "iniciar escondido": vai direto para a bandeja.
