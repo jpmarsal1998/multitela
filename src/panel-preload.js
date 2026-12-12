@@ -25,6 +25,18 @@ const LIMITER = `(() => {
   const raf = window.requestAnimationFrame.bind(window);
   const queue = new Map();
   let nextId = 0, scheduled = false, last = 0;
+  // Próximo quadro:
+  //  - jogo escondido (__mtBg): por relógio. Fora da tela o Chrome só entrega quadros
+  //    enquanto a página desenha em todos; pulando quadros ele cairia para 1 FPS.
+  //  - sem sincronia de tela (__mtExact): espera com timer (senão seriam milhares de
+  //    pedidos por segundo).
+  //  - normal: o próximo ciclo do monitor.
+  function schedule(wait) {
+    scheduled = true;
+    if (window.__mtBg) setTimeout(() => pump(performance.now()), Math.max(0, wait - 0.5));
+    else if (window.__mtExact && wait > 2) setTimeout(() => raf(pump), wait - 1);
+    else raf(pump);
+  }
   window.__mtFrames = 0;
   function pump(ts) {
     scheduled = false;
@@ -35,14 +47,8 @@ const LIMITER = `(() => {
     if (fps > 0 && last) {
       const min = 1000 / fps;
       const elapsed = now - last;
-      // Ainda cedo para o próximo quadro. Sem sincronia de tela o navegador chamaria
-      // de novo na hora (milhares de vezes por segundo, travando tudo): espera com timer.
-      if (elapsed < min - 0.25) {
-        scheduled = true;
-        const wait = min - elapsed;
-        if (wait > 2) setTimeout(() => raf(pump), wait - 1); else raf(pump);
-        return;
-      }
+      // Ainda cedo para o próximo quadro: espera (veja schedule).
+      if (elapsed < min - 0.25) { schedule(min - elapsed); return; }
       // Marca-passo: avança exatamente 1 intervalo, para a média bater com o alvo
       // (ex.: 144 num monitor de 240 Hz alterna 1 e 2 ciclos e dá 144, não 120).
       last = elapsed < 2 * min ? last + min : now;
@@ -58,18 +64,35 @@ const LIMITER = `(() => {
   window.requestAnimationFrame = function (cb) {
     const id = ++nextId;
     queue.set(id, cb);
-    if (!scheduled) { scheduled = true; raf(pump); }
+    if (!scheduled) schedule(0);
     return id;
   };
   window.cancelAnimationFrame = function (id) { queue.delete(id); };
 })();`;
 
+// Modo leve: some com imagens, o desenho do jogo (canvas), vídeos, fundos e animações.
+// Ficam só textos e números. O jogo continua rodando por baixo.
+const LIGHT_CSS = `
+img, picture, video, canvas, embed, object, svg image { visibility: hidden !important; }
+*, *::before, *::after {
+  background-image: none !important; animation: none !important; transition: none !important;
+  box-shadow: none !important; text-shadow: none !important; filter: none !important; backdrop-filter: none !important;
+}
+html, body { background: #101216 !important; color-scheme: dark; }`;
+
 if (!isCaptcha()) {
   let installed = false;
+  let lightKey = null;
+  function setLight(on) {
+    if (on && !lightKey) lightKey = webFrame.insertCSS(LIGHT_CSS, { cssOrigin: 'user' });
+    else if (!on && lightKey) { webFrame.removeInsertedCSS(lightKey); lightKey = null; }
+  }
   const num = (m) => Math.max(0, Number(m && typeof m === 'object' ? m.fps : m) || 0);
   const wantsLimit = (m) => !!(m && typeof m === 'object' && m.limit);
   function apply(m) {
-    const code = `window.__mtFps = ${num(m)};`;
+    setLight(!!(m && typeof m === 'object' && m.light));
+    const o = m && typeof m === 'object' ? m : {};
+    const code = `window.__mtFps = ${num(m)}; window.__mtExact = ${!!o.exact}; window.__mtBg = ${!!o.bg};`;
     if (!installed && wantsLimit(m)) {
       installed = true;
       webFrame.executeJavaScript(code + LIMITER).catch(() => {});

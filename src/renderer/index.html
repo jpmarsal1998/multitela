@@ -25,6 +25,10 @@
   <aside id="sidebar">
     <div class="content">
       <header><strong class="brand">MultiTela</strong></header>
+      <div id="gpuWarn" class="gpuWarn" hidden>
+        <span id="gpuWarnText"></span>
+        <button id="gpuRestart" class="primary">⟳ Reiniciar o MultiTela</button>
+      </div>
       <nav class="tabs">
         <button data-tab="contas" class="on">Contas</button>
         <button data-tab="tela">Tela</button>
@@ -46,7 +50,7 @@
 
       <section id="tab-tela" class="tab scroll" hidden>
       <div class="grid2">
-        <label>Layout
+        <label><span id="layoutLabel" class="ellipsis">Layout</span>
           <select id="layout">
             <option value="grade">▦ Grade</option>
             <option value="destaque">◧ Destaque</option>
@@ -90,6 +94,16 @@
         <label class="check" title="Roda sem sincronia de tela e entrega exatamente o valor escolhido, qualquer que seja o monitor. Precisa reiniciar uma vez.">
           <input type="checkbox" id="fpsLock"> Fixar FPS no valor escolhido</label>
         <span class="hint" id="fpsInfo"></span>
+        <label class="check" title="No Automático, com mais de 4 telas aparecendo, cada uma roda no máximo a 60 FPS. Muitas telas a 120/144 FPS sobrecarregam a parte do Chrome que monta a imagem e todas caem juntas.">
+          <input type="checkbox" id="manyCap"> Mais de 4 telas: máx. 60 FPS</label>
+        <label class="mini" title="Jogos que não estão aparecendo (outro jogo da barra, minimizados, bandeja) continuam rodando, com menos quadros.">Jogos escondidos
+          <select id="hiddenFps">
+            <option value="30">30 FPS</option>
+            <option value="10">10 FPS</option>
+            <option value="60">60 FPS</option>
+            <option value="0">Igual aos outros</option>
+          </select>
+        </label>
         <label class="mini" title="Desempenho usa mais memória para gastar menos CPU. Precisa reiniciar.">Modo
           <select id="perfMode">
             <option value="cpu">⚡ Desempenho (usa mais RAM)</option>
@@ -116,7 +130,17 @@
         <button id="allOpen" title="Abrir todos os jogos">▶ Abrir todos</button>
         <button id="allStandby" title="Todos em espera (0 MB)">⏸ Espera todos</button>
       </div>
+      <div class="row">
+        <button id="lightOn" title="Modo leve em todas as contas: só textos e números, 5 FPS">🪶 Leve todos</button>
+        <button id="lightOff" title="Desligar o modo leve de todas">🎮 Completo todos</button>
+      </div>
 
+      <details id="diag">
+        <summary>🔎 Diagnóstico de desempenho</summary>
+        <div id="diagBody" class="diagBody">Medindo…</div>
+        <label class="check" title="Usa a placa de vídeo mesmo que o Chrome tenha ela (ou o driver) na lista de bloqueio. Se a tela piscar ou travar, desmarque. Precisa reiniciar.">
+          <input type="checkbox" id="forceGpu"> Forçar placa de vídeo</label>
+      </details>
       <div class="accountBox" id="accountBox" hidden>
         <span id="accountName"></span>
         <button id="logoutBtn" title="Sair desta conta do MultiTela">Sair</button>
@@ -238,6 +262,7 @@
         </div>
         <div class="btns">
           <button data-act="solo" class="solo" title="Ver só esta conta (clique de novo para voltar)">Ver</button>
+          <button data-act="light" class="light" title="Modo leve: só textos e números, 5 FPS">🪶</button>
           <button data-act="more" title="Editar, proxy e mais">✎</button>
           <button data-act="minimize" class="min" title="Minimizar (continua rodando)">_</button>
           <button data-act="standby" class="standby" title="Abrir jogo / colocar em espera (0 MB)">⏻</button>
@@ -249,6 +274,7 @@
   <template id="barTpl">
     <div class="pbar">
       <button data-act="mute" class="mute" title="Som">🔊</button>
+      <button data-act="light" class="light" title="Modo leve: só textos e números, 5 FPS (economiza CPU e placa de vídeo)">🪶</button>
       <span class="chip"></span>
       <span class="pname"></span>
       <span class="spacer"></span>

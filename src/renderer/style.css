@@ -163,3 +163,21 @@ details input { margin-bottom: 4px; }
 .accountBox { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding-top: 8px; border-top: 1px solid #2a2e38; color: #a8adbb; }
 .accountBox span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .accountBox[hidden] { display: none; }
+
+.ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.light.on { color: #b7f08a; border-color: #4d6b2f; background: #1e2a17; }
+
+#diag { margin-top: 10px; border: 1px solid #2a2e38; border-radius: 8px; padding: 6px 8px; background: #14161b; }
+#diag summary { cursor: pointer; color: #a8adbb; }
+.diagBody { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; font-size: 11px; }
+.drow { display: flex; flex-direction: column; }
+.drow span { color: #7d8392; }
+.drow b { font-weight: 600; color: #d8dbe3; }
+.drow.bad b { color: #ff9a7a; }
+
+.gpuWarn { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid #8a4b2f; background: #2a1a14; border-radius: 8px; color: #ffc9a8; font-size: 12px; }
+.gpuWarn[hidden] { display: none; }
+.fpsBox label.check, #diag label.check { flex-direction: row; align-items: center; gap: 6px; font-size: 12px; }
+.fpsBox label.mini { flex-direction: row; align-items: center; gap: 6px; }
+.fpsBox label.mini select { flex: 1; }
+#diag label.check { margin-top: 8px; color: #a8adbb; }

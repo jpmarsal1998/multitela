@@ -3,10 +3,32 @@ const {
   app, BrowserWindow, WebContentsView, ipcMain, session, shell, Menu, Tray, net, safeStorage, nativeImage
 } = require('electron');
 const path = require('path');
+const fs = require('fs');
+
+// ---------- Edição de teste (outra identidade, para rodar junto com a versão normal) ----------
+// Existe só quando o build inclui src/edition.json. Muda o nome e a pasta de dados, então
+// não disputa a "uma janela só" nem o arquivo de contas da versão normal.
+const EDITION = (() => {
+  try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'edition.json'), 'utf8')); } catch (_) { return null; }
+})();
+const APP_TITLE = (EDITION && EDITION.title) || 'MultiTela';
+if (EDITION && EDITION.id) {
+  const appData = app.getPath('appData');
+  const mine = path.join(appData, 'MultiTela-' + String(EDITION.id).replace(/[^\w-]/g, ''));
+  app.setName(APP_TITLE);
+  app.setPath('userData', mine);
+  // Primeira vez: copia a lista de contas da versão normal (os logins dos jogos não vêm junto).
+  try {
+    if (!fs.existsSync(path.join(mine, 'estado.json'))) {
+      const src = ['MultiTela', 'multitela'].map((n) => path.join(appData, n, 'estado.json')).find((f) => fs.existsSync(f));
+      if (src) { fs.mkdirSync(mine, { recursive: true }); fs.copyFileSync(src, path.join(mine, 'estado.json')); }
+    }
+  } catch (_) { /* começa vazia */ }
+}
+
 const updater = require('./updater');
 const autologin = require('./autologin');
 const auth = require('./auth');
-const fs = require('fs');
 
 const DISABLED_FEATURES = [
   'BackForwardCache',               // não guarda páginas antigas na memória
@@ -64,6 +86,10 @@ const UNCAPPED = wantsUncapped(early);
 //  - cada site/iframe no próprio processo: espalha o trabalho pelos núcleos.
 // "Economizar RAM" faz o contrário (para PCs com pouca memória).
 const PERF = early.perfMode !== 'ram';
+// (Não usar 'disable-gpu-process-crash-limit': se o processo de vídeo travar em sequência,
+// o Chrome fica reiniciando ele sem parar e o app congela. Melhor cair para o processador.)
+// Opcional: usar a placa de vídeo mesmo se o Chrome tiver ela (ou o driver) na lista de bloqueio.
+if (early.forceGpu) app.commandLine.appendSwitch('ignore-gpu-blocklist');
 if (PERF) {
   app.commandLine.appendSwitch('js-flags', '--max-semi-space-size=32');
 } else {
@@ -128,6 +154,14 @@ function cleanIcons(o) {
 }
 
 // Jogo que está na tela agora ('' = todos). Se o jogo escolhido não existe mais, mostra todos.
+// Layout de cada jogo (Grade/Destaque/Janelas). Sem escolha própria, usa o geral.
+function layoutOf(game) {
+  const l = state.gameLayout[game];
+  return LAYOUTS.includes(l) ? l : state.layout;
+}
+// Layout do que está na tela agora (o jogo escolhido, ou o geral em "Todos").
+function viewMode() { return currentGame() ? layoutOf(currentGame()) : state.layout; }
+
 function currentGame() {
   const g = state.viewGame;
   return g && state.sites.some((s) => s.game === g) ? g : '';
@@ -152,12 +186,17 @@ function loadState() {
     fps: FPS_CHOICES.includes(String(data.fps)) ? String(data.fps) : 'auto',
     fpsCustom: clampFps(data.fpsCustom || 75),
     fpsLock: !!data.fpsLock,            // fixar: exato, sem depender do monitor
+    manyCap: data.manyCap !== false,    // Automático com mais de 4 telas: no máximo 60 FPS
+    hiddenFps: [0, 10, 30, 60].includes(Number(data.hiddenFps)) ? Number(data.hiddenFps) : 30, // jogos escondidos (0 = igual)
     monitorHz: Number(data.monitorHz) || 60,
     startHidden: !!data.startHidden,   // ...já escondido na bandeja
     perfMode: data.perfMode === 'ram' ? 'ram' : 'cpu', // cpu = desempenho (mais RAM)
+    forceGpu: !!data.forceGpu,         // ignorar a lista de bloqueio de placas de vídeo
     // Jogo mostrado na tela ('' = todos juntos). Os outros continuam rodando escondidos.
     viewGame: typeof data.viewGame === 'string' ? data.viewGame : (list[0] ? String(list[0].game || gameFromUrl(list[0].url)) : ''),
     gameIcons: cleanIcons(data.gameIcons),
+    gameLayout: Object.fromEntries(Object.entries(data.gameLayout && typeof data.gameLayout === 'object' ? data.gameLayout : {})
+      .filter(([, v]) => LAYOUTS.includes(v)).map(([k, v]) => [String(k).slice(0, 40), v])),
     sites: list.map((s) => ({
       id: String(s.id),
       name: String(s.name || 'Conta'),
@@ -173,6 +212,7 @@ function loadState() {
       watchText: String(s.watchText || ''), // recarrega se este texto aparecer na página
       login: cleanLogin(s.login),
       autoStart: s.autoStart !== false,   // abre sozinha quando o MultiTela inicia
+      light: !!s.light,                  // modo leve: só textos/números, 5 FPS
       fps: siteFpsChoice(s.fps), // '' = igual ao geral
       fpsCustom: clampFps(s.fpsCustom || 75),
       winBounds: s.winBounds || null
@@ -455,6 +495,7 @@ function ensureChildWin(s) {
   });
   w.setMenu(null);
   w.loadURL('about:blank');
+  for (const ev of ['minimize', 'restore', 'hide', 'show', 'closed']) w.on(ev, () => setTimeout(refreshSeen, 50));
   const fitChild = () => {
     const v = views.get(s.id);
     if (!v || w.isDestroyed()) return;
@@ -475,7 +516,8 @@ function ensureChildWin(s) {
 }
 
 function focusToggle(id) {
-  if (state.layout === 'janelas') {
+  const s0 = site(id);
+  if (s0 && layoutOf(s0.game) === 'janelas') {
     const w = childWins.get(id);
     if (w) w.isMaximized() ? w.unmaximize() : w.maximize();
     return;
@@ -491,7 +533,7 @@ function syncViews() {
     for (const id of [...views.keys()]) destroyView(id);
     for (const id of [...childWins.keys()]) closeChildWin(id);
     soloId = null;
-    win.webContents.send('panes', { mode: state.layout, barH: 0, panes: [] });
+    win.webContents.send('panes', { mode: viewMode(), barH: 0, panes: [] });
     sendState();
     return;
   }
@@ -504,7 +546,7 @@ function syncViews() {
   // Modo janelas: cada painel aberto ganha sua janela.
   for (const id of [...childWins.keys()]) {
     const s = site(id);
-    if (state.layout !== 'janelas' || !s || !views.has(id)) {
+    if (!s || !views.has(id) || layoutOf(s.game) !== 'janelas') {
       const v = views.get(id);
       if (v) detach(v);
       closeChildWin(id);
@@ -578,9 +620,9 @@ function gridCells(area, n, colsWanted) {
 }
 
 // Posição de cada conta na grade/destaque (sem mexer em nada).
-function placeAll(list, area, barH) {
+function placeAll(list, area, barH, mode) {
   let shown = list, cells;
-  if (state.layout === 'destaque' && shown.length > 1) {
+  if (mode === 'destaque' && shown.length > 1) {
     const featured = shown.find((s) => s.id === state.featuredId) || shown[0];
     shown = [featured, ...shown.filter((s) => s !== featured)];
     const bigW = Math.round(area.w * 0.72);
@@ -606,31 +648,33 @@ function layout() {
   const panes = [];
 
   // Sites que ocupam lugar na tela: ativos e não minimizados (em espera também aparecem).
-  let shown = state.sites.filter((s) => s.active && s.url && !s.minimized);
-  if (soloId) shown = shown.filter((s) => s.id === soloId);
-  // Separação por jogo: só o jogo escolhido aparece (janelas: cada uma já é separada).
-  else if (currentGame() && state.layout !== 'janelas') shown = shown.filter((s) => s.game === currentGame());
+  const active = state.sites.filter((s) => s.active && s.url && !s.minimized);
+  const inWindow = (s) => layoutOf(s.game) === 'janelas';
+  const mode = viewMode();
 
-  if (state.layout === 'janelas') {
-    for (const s of shown) {
-      const v = views.get(s.id);
-      if (!v) { panes.push({ id: s.id, kind: 'standby-list' }); continue; }
-      const w = ensureChildWin(s);
-      attach(v, w);
-      w.setTitle(s.name + (s.muted ? ' (mudo)' : ''));
-      w.fitChild();
-    }
-    // Minimizados no modo janelas: esconde a janela, o jogo continua rodando.
-    for (const s of state.sites) {
-      const w = childWins.get(s.id);
-      if (w && s.minimized && !w.isMinimized()) w.minimize();
-      if (w && !s.minimized && w.isMinimized()) w.restore();
-    }
-    win.webContents.send('panes', { mode: 'janelas', panes });
-    return;
+  // Jogos no modo Janelas: cada conta aberta fica na própria janela, esteja o jogo
+  // na tela ou não (as janelas são livres). Vale só para os jogos com esse modo.
+  for (const s of active.filter(inWindow)) {
+    const v = views.get(s.id);
+    if (!v) continue;
+    const w = ensureChildWin(s);
+    attach(v, w);
+    w.setTitle(s.name + (s.muted ? ' (mudo)' : ''));
+    w.fitChild();
+  }
+  // Minimizados no modo janelas: esconde a janela, o jogo continua rodando.
+  for (const s of state.sites) {
+    const w = childWins.get(s.id);
+    if (w && s.minimized && !w.isMinimized()) w.minimize();
+    if (w && !s.minimized && w.isMinimized()) w.restore();
   }
 
-  const placed = placeAll(shown, area, barH);
+  // Grade/Destaque: só as contas do jogo escolhido que não estão em janela.
+  let shown = active.filter((s) => !inWindow(s));
+  if (soloId) shown = shown.filter((s) => s.id === soloId);
+  else if (currentGame()) shown = shown.filter((s) => s.game === currentGame());
+
+  const placed = placeAll(shown, area, barH, mode);
   shown = placed.list;
 
   shown.forEach((s, i) => {
@@ -657,8 +701,9 @@ function layout() {
   if (!soloId && currentGame()) {
     for (const g of new Set(state.sites.map((x) => x.game))) {
       if (g === currentGame()) continue;
-      const list = state.sites.filter((x) => x.game === g && x.active && x.url && !x.minimized);
-      const p = placeAll(list, area, barH);
+      if (layoutOf(g) === 'janelas') continue;
+      const list = active.filter((x) => x.game === g);
+      const p = placeAll(list, area, barH, layoutOf(g));
       p.list.forEach((x, i) => future.set(x.id, p.rects[i]));
     }
   }
@@ -683,7 +728,8 @@ function layout() {
     if (f) autoFit(site(id), v);
   }
   shownNow = shownIds;
-  win.webContents.send('panes', { mode: state.layout, barH, panes });
+  refreshSeen();
+  win.webContents.send('panes', { mode, barH, panes });
 }
 
 function publicState() {
@@ -696,9 +742,12 @@ function publicState() {
       ip: lastIp[s.id] || '', reconnect: reconnect[s.id]?.label || '', loginStatus: loginStatus[s.id] || ''
     })),
     soloId,
+    edition: EDITION ? APP_TITLE : '',
     auth: auth.state(),
     uncapped: UNCAPPED,
-    needsRestart: wantsUncapped(state) !== UNCAPPED || (state.perfMode !== 'ram') !== PERF,
+    needsRestart: wantsUncapped(state) !== UNCAPPED || (state.perfMode !== 'ram') !== PERF || state.forceGpu !== !!early.forceGpu,
+    gpuOff: !!gpuDiag && !String(gpuDiag.status.gpu_compositing || '').startsWith('enabled'),
+    gpuCrashes,
     running: [...views.keys()],
     crashed: [...views].filter(([, v]) => v.webContents.isCrashed()).map(([id]) => id)
   };
@@ -711,7 +760,7 @@ const ICON = path.join(__dirname, 'assets', 'icon.png');
 function createWindow() {
   win = new BrowserWindow({
     width: 1600, height: 900, minWidth: 640, minHeight: 400,
-    backgroundColor: '#14161b', title: 'MultiTela', autoHideMenuBar: true, icon: ICON,
+    backgroundColor: '#14161b', title: APP_TITLE, autoHideMenuBar: true, icon: ICON,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false,
@@ -721,6 +770,7 @@ function createWindow() {
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   win.webContents.once('did-finish-load', () => syncViews());
   win.on('resize', layout);
+  for (const ev of ['minimize', 'restore', 'hide', 'show']) win.on(ev, () => setTimeout(refreshSeen, 50));
   win.on('closed', () => {
     win = null;
     for (const id of [...childWins.keys()]) closeChildWin(id);
@@ -731,7 +781,7 @@ function createWindow() {
 function toTray() {
   if (!tray) {
     tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'assets', 'tray.png')));
-    tray.setToolTip('MultiTela (os jogos continuam rodando)');
+    tray.setToolTip(APP_TITLE + ' (os jogos continuam rodando)');
     tray.setContextMenu(Menu.buildFromTemplate([
       { label: 'Mostrar MultiTela', click: fromTray },
       { type: 'separator' },
@@ -773,6 +823,47 @@ function measureFps() {
   return { ...fpsNow };
 }
 
+// ---------- Diagnóstico de desempenho ----------
+// Placa de vídeo em uso e se o Chrome está usando ela (ou desenhando no processador).
+let gpuDiag = null;
+let gpuCrashes = 0;
+let gpuName = { device: '', vendor: '', driver: '', renderer: '' };
+// Só o status (rápido, sem pedir nada à placa de vídeo). Lido junto com as métricas.
+// Antes lia a informação "completa" a cada aviso do Chrome: no Windows isso virava um
+// ciclo sem fim que travava os cliques no app.
+function readGpuStatus() {
+  const prevOff = gpuDiag && !String(gpuDiag.status.gpu_compositing || '').startsWith('enabled');
+  let status = {};
+  try { status = app.getGPUFeatureStatus(); } catch (_) { /* sem informação */ }
+  gpuDiag = { status, ...gpuName };
+  const off = !String(status.gpu_compositing || '').startsWith('enabled');
+  if (prevOff != null && off !== prevOff) sendState();
+}
+// Nome da placa: uma vez só, a informação "básica" (rápida).
+app.whenReady().then(() => setTimeout(() => {
+  app.getGPUInfo('basic').then((info) => {
+    const devs = info.gpuDevice || [];
+    const dev = devs.find((x) => x.active) || devs[0] || {};
+    gpuName = {
+      device: String(dev.deviceString || ''), vendor: String(dev.vendorString || ''),
+      driver: String(dev.driverVersion || ''), renderer: ''
+    };
+  }).catch(() => {});
+}, 8000));
+app.on('child-process-gone', (_e, d) => {
+  if (d.type === 'GPU') { gpuCrashes++; sendState(); }
+});
+// CPU de cada processo em "% de 1 núcleo" (100 = um núcleo inteiro), pelo tempo acumulado.
+const cpuPrev = new Map();
+function corePct(m) {
+  const cum = m.cpu?.cumulativeCPUUsage;
+  const t = Date.now();
+  const prev = cpuPrev.get(m.pid);
+  cpuPrev.set(m.pid, { cum, t });
+  if (cum == null || !prev || prev.cum == null || t <= prev.t) return 0;
+  return Math.max(0, (cum - prev.cum) / ((t - prev.t) / 1000) * 100);
+}
+
 // ---------- Uso de memória por painel ----------
 setInterval(() => {
   if (!win || win.isMinimized() || !win.isVisible()) return;
@@ -788,7 +879,21 @@ setInterval(() => {
   const total = Math.round(metrics.reduce((a, m) => a + mem(m), 0) / 1024);
   const cpu = Math.round(metrics.reduce((a, m) => a + (m.cpu?.percentCPUUsage || 0), 0) * 10) / 10;
   const fpsSite = measureFps();
-  win.webContents.send('memory', { perSite, total, cpu, panels: views.size, fps: fpsSite });
+  // CPU por parte do Chrome (em % de 1 núcleo; 100 = um núcleo inteiro ocupado).
+  readGpuStatus();
+  const core = new Map(metrics.map((m) => [m.pid, corePct(m)]));
+  for (const pid of [...cpuPrev.keys()]) if (!core.has(pid)) cpuPrev.delete(pid);
+  const pct = (m) => core.get(m.pid) || 0;
+  const panelPids = new Set([...views.values()].map((v) => v.webContents.getOSProcessId()));
+  const gpuCpu = metrics.filter((m) => m.type === 'GPU').reduce((a, m) => a + pct(m), 0);
+  const tabs = metrics.filter((m) => panelPids.has(m.pid)).map(pct);
+  const diag = {
+    gpu: gpuDiag, gpuCpu: Math.round(gpuCpu),
+    browserCpu: Math.round(metrics.filter((m) => m.type === 'Browser').reduce((a, m) => a + pct(m), 0)),
+    tabMax: Math.round(Math.max(0, ...tabs)), tabsCpu: Math.round(tabs.reduce((a, b) => a + b, 0)),
+    cores: require('os').cpus().length, seen: [...seenIds], monitorHz: state.monitorHz, gpuCrashes
+  };
+  win.webContents.send('memory', { perSite, total, cpu, panels: views.size, fps: fpsSite, diag });
 }, 3000);
 
 // ---------- Comandos vindos da interface ----------
@@ -815,7 +920,7 @@ const commands = {
     for (let i = state.sites.length - 1; i >= 0; i--) if (state.sites[i].game === g) { at = i + 1; break; }
     state.sites.splice(at, 0, {
       id, name: String(name || '').trim() || String(count + 1), game: g, url: u, active: true, running: true, minimized: false,
-      muted: false, zoom: 1, autoFit: false, proxy: cleanProxy(), watchText: '', login: cleanLogin(), autoStart: true, winBounds: null
+      muted: false, zoom: 1, autoFit: false, proxy: cleanProxy(), watchText: '', login: cleanLogin(), autoStart: true, light: false, winBounds: null
     });
   },
   addAccount({ game }) {
@@ -827,6 +932,7 @@ const commands = {
     if (!v) return;
     for (const x of state.sites) if (x.game === String(game)) x.game = v;
     if (state.viewGame === String(game)) state.viewGame = v;
+    if (state.gameLayout[String(game)]) { state.gameLayout[v] = state.gameLayout[String(game)]; delete state.gameLayout[String(game)]; }
     if (state.gameIcons[String(game)]) { state.gameIcons[v] = state.gameIcons[String(game)]; delete state.gameIcons[String(game)]; }
   },
   viewGame({ value }) {
@@ -897,7 +1003,7 @@ const commands = {
     [state.sites[i], state.sites[j]] = [state.sites[j], state.sites[i]];
   },
   solo({ id }) { soloId = soloId === String(id) ? null : String(id); if (soloId) showGameOf(site(soloId)); },
-  feature({ id }) { state.featuredId = String(id); if (state.layout !== 'destaque') state.layout = 'destaque'; },
+  feature({ id }) { state.featuredId = String(id); if (viewMode() !== 'destaque') commands.layout({ value: 'destaque' }); },
   async clear({ id }) {
     const ses = session.fromPartition(partitionOf(String(id)));
     await ses.clearStorageData(); await ses.clearCache();
@@ -912,7 +1018,14 @@ const commands = {
     lastIp[s.id] = r.ip ? 'IP: ' + r.ip : 'Falhou: ' + r.error;
   },
   columns({ value }) { state.columns = value === 'auto' ? 'auto' : Math.max(1, Math.min(12, Number(value) || 1)); },
-  layout({ value }) { if (LAYOUTS.includes(value)) state.layout = value; soloId = null; },
+  // Com um jogo escolhido na barra de jogos, o layout vale só para ele.
+  // Em "Todos", vira o padrão de todos os jogos.
+  layout({ value }) {
+    if (!LAYOUTS.includes(value)) return;
+    if (currentGame()) state.gameLayout[currentGame()] = value;
+    else { state.layout = value; state.gameLayout = {}; }
+    soloId = null;
+  },
   aspect({ value }) { if (Object.hasOwn(ASPECTS, value)) state.aspect = value; },
   borderless() {
     state.borderless = !state.borderless;
@@ -934,6 +1047,11 @@ const commands = {
     broadcastFps();
   },
   perfMode({ value }) { state.perfMode = value === 'ram' ? 'ram' : 'cpu'; },
+  light({ id }) { const s = site(id); if (s) { s.light = !s.light; broadcastFps(); } },
+  lightAll({ value }) { for (const s of state.sites) s.light = !!value; broadcastFps(); },
+  forceGpu() { state.forceGpu = !state.forceGpu; },
+  manyCap() { state.manyCap = !state.manyCap; broadcastFps(); },
+  hiddenFps({ value }) { const n = Number(value); if ([0, 10, 30, 60].includes(n)) state.hiddenFps = n; broadcastFps(); },
   fpsLock() { state.fpsLock = !state.fpsLock; broadcastFps(); },
   siteFps({ id, value, custom }) {
     const s = site(id); if (!s) return;
@@ -949,8 +1067,8 @@ const commands = {
   },
   openAtLogin() { state.openAtLogin = !state.openAtLogin; applyLoginItem(); },
   startHidden() { state.startHidden = !state.startHidden; applyLoginItem(); },
-  checkUpdate() { updater.check(true); },
-  installUpdate() { updater.install(); },
+  checkUpdate() { if (!EDITION) updater.check(true); },
+  installUpdate() { if (!EDITION) updater.install(); },
   muteAll() {
     const m = state.sites.some((s) => !s.muted);
     for (const s of state.sites) { s.muted = m; views.get(s.id)?.webContents.setAudioMuted(m); }
@@ -961,17 +1079,51 @@ const commands = {
 
 // FPS alvo de uma conta: o dela, se tiver; senão o geral. 0 = sem limitador.
 // O limitador só entra na página quando o usuário escolheu um FPS (não "Automático").
+const LIGHT_FPS = 5; // modo leve: o jogo continua rodando, mas desenha 5 vezes por segundo
 function wantsLimit(s) {
+  if (s && s.light) return true;
   const choice = s && s.fps ? s.fps : state.fps;
-  return choice !== 'auto' || UNCAPPED;
+  return choice !== 'auto' || UNCAPPED || targetFps(s) > 0;
+}
+
+// ---------- Quem está aparecendo (para economizar quadros de quem não está) ----------
+const MANY_PANELS = 4;
+let seenIds = new Set();
+function computeSeen() {
+  const out = new Set();
+  const mainOn = win && win.isVisible() && !win.isMinimized();
+  if (mainOn) for (const id of shownNow) if (views.has(id)) out.add(id);
+  for (const [id, w] of childWins) if (!w.isDestroyed() && w.isVisible() && !w.isMinimized()) out.add(id);
+  return out;
+}
+// Chamado quando algo muda na tela: só avisa as páginas se o conjunto mudou.
+function refreshSeen() {
+  if (!state || !win) return;
+  const now = computeSeen();
+  const same = now.size === seenIds.size && [...now].every((id) => seenIds.has(id));
+  if (same) return;
+  seenIds = now;
+  broadcastFps();
+}
+// O que cada página precisa saber. bg = escondida e com limite: roda por relógio.
+function fpsMsg(s) {
+  const fps = targetFps(s);
+  return { fps, exact: UNCAPPED, limit: wantsLimit(s), light: !!(s && s.light), bg: !!s && fps > 0 && !seenIds.has(s.id) };
 }
 function targetFps(s) {
+  if (s && s.light) return LIGHT_FPS;
   const choice = s && s.fps ? s.fps : state.fps;
   const hz = Number(state.monitorHz) || 60;
   let n = s && s.fps ? fpsValue(s.fps, s.fpsCustom) : fpsValue(state.fps, state.fpsCustom);
   // Sem sincronia de tela (alguma conta acima do monitor), quem está no Automático
   // continua na taxa do monitor. Só "Sem limite" fica sem limite.
   if (UNCAPPED && !n && choice !== 'unlimited') n = hz;
+  // Só no Automático (escolha manual do usuário sempre vale):
+  if (choice === 'auto' && s) {
+    const auto = n || hz;
+    if (!seenIds.has(s.id) && state.hiddenFps) n = Math.min(auto, state.hiddenFps); // escondido
+    else if (state.manyCap && seenIds.size > MANY_PANELS && hz > 60) n = Math.min(auto, 60); // muitas telas
+  }
   // Com sincronia de tela, alvo >= monitor = o próprio monitor já limita; segurar quadros
   // só derrubaria para a metade quando um quadro chega um pouco adiantado.
   return !UNCAPPED && n >= (Number(state.monitorHz) || 60) ? 0 : n;
@@ -983,12 +1135,13 @@ function siteOfContents(wc) {
 ipcMain.on('mt:fps', (e) => {
   const s = state ? siteOfContents(e.sender) : null;
   // Pop-ups (login etc.) não são painéis: ficam sem limitador.
-  e.returnValue = state && s ? { fps: targetFps(s), exact: UNCAPPED, limit: wantsLimit(s) } : { fps: 0, exact: false, limit: false };
+  e.returnValue = state && s ? fpsMsg(s) : { fps: 0, exact: false, limit: false, light: false, bg: false };
 });
 function broadcastFps() {
   for (const [id, v] of views) {
     if (v.webContents.isDestroyed()) continue;
-    const msg = { fps: targetFps(site(id)), exact: UNCAPPED, limit: wantsLimit(site(id)) };
+    const s = site(id);
+    const msg = fpsMsg(s);
     for (const f of v.webContents.mainFrame.framesInSubtree) { try { f.send('mt:fps', msg); } catch (_) { /* frame saiu */ } }
   }
 }
@@ -1023,8 +1176,8 @@ app.whenReady().then(async () => {
     syncViews();
   });
   createWindow();
-  updater.start(() => win);
-  applyLoginItem();
+  // Edição de teste: sem atualização automática e sem iniciar com o Windows.
+  if (!EDITION) { updater.start(() => win); applyLoginItem(); }
   // Aberto pelo Windows com "iniciar escondido": vai direto para a bandeja.
   if (process.argv.includes('--oculto') && auth.state().ok) win.webContents.once('did-finish-load', () => toTray());
 });

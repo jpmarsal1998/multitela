@@ -35,10 +35,21 @@ function currentGame() {
   return g && state.sites.some((s) => s.game === g) ? g : '';
 }
 
+function layoutOf(game) {
+  const l = state.gameLayout?.[game];
+  return ['grade', 'destaque', 'janelas'].includes(l) ? l : state.layout;
+}
+function viewMode() { return currentGame() ? layoutOf(currentGame()) : state.layout; }
+
 function statusText(s) {
+  const st = statusBase(s);
+  return s.light && s.running ? { ...st, text: st.text + ' · leve' } : st;
+}
+
+function statusBase(s) {
   const st = status(s);
   if (st.text !== 'Jogo aberto') return st;
-  if (state.layout === 'janelas') return { text: 'Jogando · janela', cls: '' };
+  if (layoutOf(s.game) === 'janelas') return { text: 'Jogando · janela', cls: '' };
   const slot = slotOf(s.id);
   if (!slot && currentGame() && s.game !== currentGame()) return { text: 'Jogando · em 2º plano', cls: '' };
   return { text: slot ? `Jogando · painel ${slot}` : 'Jogando', cls: '' };
@@ -161,6 +172,7 @@ function renderItem(s) {
   li.querySelector('.solo').classList.toggle('on', state.soloId === s.id);
   li.querySelector('.standby').classList.toggle('on', s.running);
   li.querySelector('.min').classList.toggle('on', s.minimized);
+  li.querySelector('.light').classList.toggle('on', !!s.light);
   const ip = s.proxy.type !== 'none' ? `proxy ${s.proxy.host}` : '';
   li.querySelector('.ipinfo').textContent = ip;
   li.querySelector('.ipinfo').title = ip;
@@ -198,6 +210,8 @@ function renderSidebar() {
   $('fpsCustom').hidden = state.fps !== 'custom';
   if (document.activeElement !== $('fpsCustom')) $('fpsCustom').value = state.fpsCustom;
   $('fpsLock').checked = state.fpsLock;
+  $('manyCap').checked = state.manyCap;
+  if (document.activeElement !== $('hiddenFps')) $('hiddenFps').value = String(state.hiddenFps);
   $('fpsLock').disabled = state.fps === 'unlimited';
   const hz = state.monitorHz;
   const n = state.fps === 'custom' ? state.fpsCustom : Number(state.fps);
@@ -210,16 +224,23 @@ function renderSidebar() {
     n === hz ? `${n} FPS, igual ao monitor.` :
     `${n} FPS: acima do monitor, roda sem sincronia de tela.`);
   $('restartBtn').hidden = !state.needsRestart;
+  $('forceGpu').checked = !!state.forceGpu;
+  $('gpuWarn').hidden = !state.gpuOff;
+  $('gpuWarnText').textContent = state.gpuCrashes
+    ? `⚠️ A placa de vídeo parou de ser usada depois que o processo de vídeo travou (${state.gpuCrashes}x). Os jogos ficam bem mais lentos.`
+    : '⚠️ A placa de vídeo não está sendo usada: os jogos estão sendo desenhados pelo processador. Atualize o driver ou marque "Forçar placa de vídeo" (aba Tela → Diagnóstico).';
   if (document.activeElement !== $('perfMode')) $('perfMode').value = state.perfMode;
   $('startHidden').checked = state.startHidden;
   $('startHidden').disabled = !state.openAtLogin;
   $('columns').value = String(state.columns);
-  $('layout').value = state.layout;
+  if (document.activeElement !== $('layout')) $('layout').value = viewMode();
+  $('layout').title = currentGame() ? `Vale só para ${currentGame()}` : 'Vale para todos os jogos';
+  $('layoutLabel').textContent = currentGame() ? `Layout de ${currentGame()}` : 'Layout (todos)';
   $('aspect').value = state.aspect;
   $('borderless').checked = state.borderless;
   $('autoReconnect').checked = state.autoReconnect;
   if (document.activeElement !== $('fitWidth')) $('fitWidth').value = state.fitWidth;
-  $('columns').disabled = state.layout !== 'grade';
+  $('columns').disabled = viewMode() !== 'grade';
 
   // Agrupa na ordem em que os jogos aparecem.
   const byGame = new Map();
@@ -297,10 +318,43 @@ function renderStats() {
   const n = memory.panels ?? state.running.length;
   parts.push(`${n} ${n === 1 ? 'painel' : 'painéis'}`);
   if (memory.total) parts.push(`${memory.total} MB`);
-  const f = Object.values(memory.fps || {}).filter((x) => x > 0);
+  // Média só das telas que estão aparecendo (as escondidas rodam a 30 de propósito).
+  const seen = memory.diag?.seen;
+  const f = Object.entries(memory.fps || {}).filter(([id, x]) => x > 0 && (!seen || !seen.length || seen.includes(id))).map(([, x]) => x);
   if (f.length) parts.push(`FPS ${Math.round(f.reduce((a, b) => a + b, 0) / f.length)}`);
   $('stats').textContent = parts.join(' · ');
 }
+// Mostra onde está o gargalo, em português claro.
+function renderDiag() {
+  const d = memory.diag;
+  if (!d || !$('diag').open) return;
+  const lines = [];
+  const g = d.gpu;
+  if (g) {
+    const st = g.status || {};
+    const hw = String(st.gpu_compositing || '').startsWith('enabled');
+    const webgl = String(st.webgl || '');
+    const c2d = String(st['2d_canvas'] || '');
+    lines.push(['Placa de vídeo', (g.device || g.vendor || g.renderer || 'desconhecida') + (g.driver ? ` (driver ${g.driver})` : '')]);
+    lines.push(['Aceleração', hw ? '✅ ligada' : '❌ DESLIGADA: os jogos estão sendo desenhados pelo processador', hw ? '' : 'bad']);
+    lines.push(['WebGL / Canvas', `${webgl.startsWith('enabled') ? '✅' : '❌ ' + webgl} / ${c2d.startsWith('enabled') ? '✅' : '❌ ' + c2d}`, webgl.startsWith('enabled') && c2d.startsWith('enabled') ? '' : 'bad']);
+  } else lines.push(['Placa de vídeo', 'lendo…']);
+  lines.push(['Processo de vídeo', `${d.gpuCpu}% de 1 núcleo` + (d.gpuCpu >= 80 ? ' ⚠️ no limite (é o gargalo)' : ''), d.gpuCpu >= 80 ? 'bad' : '']);
+  lines.push(['Jogo mais pesado', `${d.tabMax}% de 1 núcleo` + (d.tabMax >= 85 ? ' ⚠️ o jogo em si está no limite' : ''), d.tabMax >= 85 ? 'bad' : '']);
+  lines.push(['Interface do app', `${d.browserCpu}% de 1 núcleo` + (d.browserCpu >= 80 ? ' ⚠️ no limite' : ''), d.browserCpu >= 80 ? 'bad' : '']);
+  lines.push(['Processador (PC todo)', `${Math.round(memory.cpu || 0)}% (${d.cores} núcleos)`]);
+  if (d.gpuCrashes) lines.push(['Travamentos do processo de vídeo', String(d.gpuCrashes), 'bad']);
+  const seen = d.seen || [];
+  const fl = seen.map((id) => memory.fps?.[id]).filter((x) => x > 0);
+  if (fl.length) lines.push(['FPS das telas visíveis', `mín ${Math.min(...fl)} · média ${Math.round(fl.reduce((a, b) => a + b, 0) / fl.length)} · máx ${Math.max(...fl)} (${seen.length} telas, monitor ${d.monitorHz} Hz)`]);
+  $('diagBody').replaceChildren(...lines.map(([k, v, cls]) => {
+    const row = document.createElement('div');
+    row.className = 'drow ' + (cls || '');
+    row.append(Object.assign(document.createElement('span'), { textContent: k }), Object.assign(document.createElement('b'), { textContent: v }));
+    return row;
+  }));
+}
+
 function renderUpdate() {
   const b = $('updateBtn');
   const v = update.version ? 'Versão ' + update.version : 'Versão';
@@ -342,7 +396,7 @@ function renderPanes() {
     const left = state.sidebarOpen && !state.soloId ? 366 : 46;
     msg.style.left = (left + 40) + 'px';
     msg.style.top = '40px';
-    msg.textContent = 'Modo Janelas: cada jogo aberto fica na sua própria janela. ' +
+    msg.textContent = (currentGame() ? `Modo Janelas em ${currentGame()}: cada conta aberta fica na sua própria janela. ` : 'Modo Janelas: cada jogo aberto fica na sua própria janela. ') +
       'Mova, redimensione e minimize como qualquer janela do Windows. ' +
       'Fechar a janela de um jogo coloca ele em espera.';
     out.push(msg);
@@ -364,9 +418,10 @@ function renderPanes() {
       bar.querySelector('.mute').textContent = s.muted ? '🔇' : '🔊';
       bar.querySelector('.zoom').textContent = Math.round(s.zoom * 100) + '%';
       bar.querySelector('.fit').classList.toggle('on', s.autoFit);
+      bar.querySelector('.light').classList.toggle('on', !!s.light);
       bar.querySelector('.solo').classList.toggle('on', state.soloId === s.id);
       const feat = bar.querySelector('.feat');
-      feat.hidden = state.layout !== 'destaque';
+      feat.hidden = panes.mode !== 'destaque';
       feat.classList.toggle('on', state.featuredId === s.id);
       out.push(bar);
     }
@@ -405,6 +460,11 @@ function renderAuth() {
 
 function render() {
   if (!state) return;
+  if (state.edition) {
+    document.querySelector('.brand').textContent = state.edition;
+    document.title = state.edition;
+    $('updateBtn').textContent = 'Edição de teste (sem atualização automática)';
+  }
   renderAuth();
   renderRail();
   renderSidebar();
@@ -417,7 +477,7 @@ async function runAction(act, id, li) {
   if (!s) return;
   switch (act) {
     case 'toggle': case 'standby': case 'minimize': case 'reload': case 'home': case 'mute':
-    case 'fit': case 'feature': case 'open': case 'external': case 'testIp':
+    case 'fit': case 'feature': case 'open': case 'external': case 'testIp': case 'light':
       return cmd(act, { id });
     case 'zoomIn': return cmd('zoom', { id, delta: 0.1 });
     case 'zoomOut': return cmd('zoom', { id, delta: -0.1 });
@@ -526,6 +586,12 @@ $('editor').querySelector('.siteFps').addEventListener('change', (e) => {
 $('editor').querySelector('.siteFpsCustom').addEventListener('change', (e) => {
   cmd('siteFps', { id: $('editor').dataset.id, value: 'custom', custom: e.target.value });
 });
+$('manyCap').addEventListener('change', () => cmd('manyCap'));
+$('forceGpu').addEventListener('change', () => cmd('forceGpu'));
+$('gpuRestart').addEventListener('click', () => cmd('restart'));
+$('hiddenFps').addEventListener('change', (e) => cmd('hiddenFps', { value: e.target.value }));
+$('lightOn').addEventListener('click', () => cmd('lightAll', { value: true }));
+$('lightOff').addEventListener('click', () => cmd('lightAll', { value: false }));
 $('authForm').addEventListener('submit', (e) => {
   e.preventDefault();
   cmd('login', { user: $('authUser').value, pass: $('authPass').value, remember: $('authRemember').checked });
@@ -557,4 +623,5 @@ multitela.on('state', (s) => { state = s; render(); });
 multitela.on('update', (u) => { update = u; renderUpdate(); });
 renderUpdate();
 multitela.on('panes', (p) => { panes = p; if (state) renderPanes(); });
-multitela.on('memory', (m) => { memory = m; if (state) renderSidebar(); });
+multitela.on('memory', (m) => { memory = m; if (state) { renderSidebar(); renderDiag(); } });
+$('diag').addEventListener('toggle', renderDiag);

@@ -32,6 +32,16 @@ Vários jogos e contas lado a lado, cada conta com **login e cookies isolados**,
 - **▦ Todos** junta tudo na mesma tela, como antes.
 - Abrir/Ver uma conta de outro jogo troca para aquele jogo sozinho.
 
+## Modo leve (🪶)
+- Botão 🪶 na conta ou na barra do painel: some com imagens, o desenho do jogo, fundos e animações; ficam só textos e números.
+- A conta passa a desenhar 5 vezes por segundo: quase não gasta CPU nem placa de vídeo, e o jogo continua rodando.
+- **🪶 Leve todos / 🎮 Completo todos** na aba Tela.
+- Jogos que desenham tudo no canvas (sem texto na página) ficam em branco no modo leve.
+
+## Layout por jogo
+- Com um jogo escolhido na barra de jogos, **Grade / Destaque / Janelas** vale só para aquele jogo.
+- Em **▦ Todos**, a escolha vale para todos os jogos.
+
 ## Verificação anti-robô (Cloudflare, reCAPTCHA)
 - No FPS **Automático** o app não mexe em nada dentro da página, e as páginas de verificação nunca são tocadas.
 - Se a verificação falhar com um FPS escolhido (60, 144...), deixe aquele jogo em **Automático** (✎ → FPS desta conta), faça a verificação e volte.
@@ -84,6 +94,11 @@ O botão **Testar IP** mostra o IP que aquela conta está usando. A senha fica c
 - **Fixar FPS no valor escolhido**: roda sem sincronia de tela e entrega exatamente o valor, qualquer que seja o monitor (reinicia uma vez).
 - **FPS por conta** (✎ da conta): cada conta pode ter o próprio valor (ex.: contas de fundo em 30) ou seguir o geral. Acima do monitor, a conta roda na taxa do monitor (o máximo que a tela mostra), sem afetar as outras; para passar disso marque **Fixar FPS**.
 - O FPS real de cada conta aparece ao lado da memória, e a média no rodapé.
+- **Mais de 4 telas: máx. 60 FPS** (ligado): muitas telas a 120/144 FPS sobrecarregam a parte do Chrome que monta a imagem (ela usa um núcleo só) e todas caem juntas, mesmo com o processador sobrando.
+- **Jogos escondidos** (padrão 30 FPS): outro jogo da barra, minimizados e bandeja continuam rodando, com menos quadros.
+- **Diagnóstico de desempenho** (aba Tela): mostra se a placa de vídeo está sendo usada, quanto o processo de vídeo e o jogo mais pesado usam de 1 núcleo, e o FPS das telas visíveis. Se algo passar de 80% de 1 núcleo, aquele é o gargalo.
+- Se a placa de vídeo parar de ser usada (o processo de vídeo travou ou a placa está bloqueada), aparece um aviso com **Reiniciar**; dá para marcar **Forçar placa de vídeo**.
+- Dica com muitas telas: desligue o ⤢ (ajuste automático); ele faz cada jogo desenhar em tamanho grande e depois encolher.
 - **CPU**: cada quadro custa CPU. 90 FPS gasta ~50% mais que 60. Para gastar menos, use 60 e deixe as contas de fundo em 30.
 
 ## Segundo plano e destaque
