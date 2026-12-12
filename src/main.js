@@ -187,7 +187,7 @@ function loadState() {
     fpsCustom: clampFps(data.fpsCustom || 75),
     fpsLock: !!data.fpsLock,            // fixar: exato, sem depender do monitor
     manyCap: data.manyCap !== false,    // Automático com mais de 4 telas: no máximo 60 FPS
-    hiddenFps: [0, 10, 30, 60].includes(Number(data.hiddenFps)) ? Number(data.hiddenFps) : 30, // jogos escondidos (0 = igual)
+    hiddenFps: data.hiddenFps === 'leve' ? 'leve' : [0, 10, 30, 60].includes(Number(data.hiddenFps)) ? Number(data.hiddenFps) : 'leve', // jogos escondidos ('leve' = modo leve, 0 = igual)
     monitorHz: Number(data.monitorHz) || 60,
     startHidden: !!data.startHidden,   // ...já escondido na bandeja
     perfMode: data.perfMode === 'ram' ? 'ram' : 'cpu', // cpu = desempenho (mais RAM)
@@ -1051,7 +1051,7 @@ const commands = {
   lightAll({ value }) { for (const s of state.sites) s.light = !!value; broadcastFps(); },
   forceGpu() { state.forceGpu = !state.forceGpu; },
   manyCap() { state.manyCap = !state.manyCap; broadcastFps(); },
-  hiddenFps({ value }) { const n = Number(value); if ([0, 10, 30, 60].includes(n)) state.hiddenFps = n; broadcastFps(); },
+  hiddenFps({ value }) { const n = Number(value); if (value === 'leve') state.hiddenFps = 'leve'; else if ([0, 10, 30, 60].includes(n)) state.hiddenFps = n; broadcastFps(); },
   fpsLock() { state.fpsLock = !state.fpsLock; broadcastFps(); },
   siteFps({ id, value, custom }) {
     const s = site(id); if (!s) return;
@@ -1080,8 +1080,13 @@ const commands = {
 // FPS alvo de uma conta: o dela, se tiver; senão o geral. 0 = sem limitador.
 // O limitador só entra na página quando o usuário escolheu um FPS (não "Automático").
 const LIGHT_FPS = 5; // modo leve: o jogo continua rodando, mas desenha 5 vezes por segundo
+// Modo leve valendo agora: ligado na conta, ou a conta está escondida (minimizada, outro
+// jogo, janela na bandeja) com "Jogos escondidos: modo leve".
+function isLight(s) {
+  return !!s && (!!s.light || (state.hiddenFps === 'leve' && !seenIds.has(s.id)));
+}
 function wantsLimit(s) {
-  if (s && s.light) return true;
+  if (isLight(s)) return true;
   const choice = s && s.fps ? s.fps : state.fps;
   return choice !== 'auto' || UNCAPPED || targetFps(s) > 0;
 }
@@ -1108,10 +1113,10 @@ function refreshSeen() {
 // O que cada página precisa saber. bg = escondida e com limite: roda por relógio.
 function fpsMsg(s) {
   const fps = targetFps(s);
-  return { fps, exact: UNCAPPED, limit: wantsLimit(s), light: !!(s && s.light), bg: !!s && fps > 0 && !seenIds.has(s.id) };
+  return { fps, exact: UNCAPPED, limit: wantsLimit(s), light: isLight(s), bg: !!s && fps > 0 && !seenIds.has(s.id) };
 }
 function targetFps(s) {
-  if (s && s.light) return LIGHT_FPS;
+  if (isLight(s)) return LIGHT_FPS;
   const choice = s && s.fps ? s.fps : state.fps;
   const hz = Number(state.monitorHz) || 60;
   let n = s && s.fps ? fpsValue(s.fps, s.fpsCustom) : fpsValue(state.fps, state.fpsCustom);
@@ -1121,7 +1126,7 @@ function targetFps(s) {
   // Só no Automático (escolha manual do usuário sempre vale):
   if (choice === 'auto' && s) {
     const auto = n || hz;
-    if (!seenIds.has(s.id) && state.hiddenFps) n = Math.min(auto, state.hiddenFps); // escondido
+    if (!seenIds.has(s.id) && state.hiddenFps > 0) n = Math.min(auto, state.hiddenFps); // escondido
     else if (state.manyCap && seenIds.size > MANY_PANELS && hz > 60) n = Math.min(auto, 60); // muitas telas
   }
   // Com sincronia de tela, alvo >= monitor = o próprio monitor já limita; segurar quadros

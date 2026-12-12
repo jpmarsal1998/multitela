@@ -31,12 +31,19 @@ const LIMITER = `(() => {
   //  - sem sincronia de tela (__mtExact): espera com timer (senão seriam milhares de
   //    pedidos por segundo).
   //  - normal: o próximo ciclo do monitor.
+  // gen: só o pedido mais recente vale (ao trocar de modo, o antigo é ignorado).
+  let gen = 0;
   function schedule(wait) {
     scheduled = true;
-    if (window.__mtBg) setTimeout(() => pump(performance.now()), Math.max(0, wait - 0.5));
-    else if (window.__mtExact && wait > 2) setTimeout(() => raf(pump), wait - 1);
-    else raf(pump);
+    const g = ++gen;
+    const go = (ts) => { if (g === gen) pump(ts); };
+    if (window.__mtBg) setTimeout(() => go(performance.now()), Math.max(0, wait - 0.5));
+    else if (window.__mtExact && wait > 2) setTimeout(() => raf(go), wait - 1);
+    else raf(go);
   }
+  // Mudou o modo (ex.: a tela foi escondida e o Chrome parou de entregar quadros):
+  // refaz o pedido pendente no modo novo para o jogo não ficar parado.
+  window.__mtKick = () => { if (queue.size) schedule(0); };
   window.__mtFrames = 0;
   function pump(ts) {
     scheduled = false;
@@ -97,7 +104,7 @@ if (!isCaptcha()) {
       installed = true;
       webFrame.executeJavaScript(code + LIMITER).catch(() => {});
     } else if (installed) {
-      webFrame.executeJavaScript(code).catch(() => {});
+      webFrame.executeJavaScript(code + 'window.__mtKick && window.__mtKick();').catch(() => {});
     }
   }
   let first = null;

@@ -95,7 +95,7 @@ O botão **Testar IP** mostra o IP que aquela conta está usando. A senha fica c
 - **FPS por conta** (✎ da conta): cada conta pode ter o próprio valor (ex.: contas de fundo em 30) ou seguir o geral. Acima do monitor, a conta roda na taxa do monitor (o máximo que a tela mostra), sem afetar as outras; para passar disso marque **Fixar FPS**.
 - O FPS real de cada conta aparece ao lado da memória, e a média no rodapé.
 - **Mais de 4 telas: máx. 60 FPS** (ligado): muitas telas a 120/144 FPS sobrecarregam a parte do Chrome que monta a imagem (ela usa um núcleo só) e todas caem juntas, mesmo com o processador sobrando.
-- **Jogos escondidos** (padrão 30 FPS): outro jogo da barra, minimizados e bandeja continuam rodando, com menos quadros.
+- **Jogos escondidos** (padrão **Modo leve**): outro jogo da barra, telas minimizadas e app na bandeja continuam rodando no modo leve (5 FPS, sem imagens) e voltam ao normal quando aparecem. Também dá para escolher 10, 30 ou 60 FPS.
 - **Diagnóstico de desempenho** (aba Tela): mostra se a placa de vídeo está sendo usada, quanto o processo de vídeo e o jogo mais pesado usam de 1 núcleo, e o FPS das telas visíveis. Se algo passar de 80% de 1 núcleo, aquele é o gargalo.
 - Se a placa de vídeo parar de ser usada (o processo de vídeo travou ou a placa está bloqueada), aparece um aviso com **Reiniciar**; dá para marcar **Forçar placa de vídeo**.
 - Dica com muitas telas: desligue o ⤢ (ajuste automático); ele faz cada jogo desenhar em tamanho grande e depois encolher.

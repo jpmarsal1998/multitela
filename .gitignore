@@ -2,4 +2,3 @@ node_modules/
 dist/
 *.exe
 *.zip
-src/edition.json
