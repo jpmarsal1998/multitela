@@ -117,6 +117,35 @@ function decrypt(text) {
   return '';
 }
 
+// Aceita o proxy colado de vários jeitos no campo Servidor:
+//   ip:porta:usuário:senha (Webshare), usuário:senha@ip:porta, http://ip:porta
+// e tira espaços do começo/fim (copiar e colar costuma trazer).
+function parseProxyInput(p) {
+  const out = { ...p };
+  let host = String(p.host || '').trim();
+  const scheme = host.match(/^(https?|socks5h?):\/\//i);
+  if (scheme) {
+    host = host.slice(scheme[0].length);
+    out.type = scheme[1].toLowerCase().startsWith('socks') ? 'socks5' : scheme[1].toLowerCase();
+  }
+  host = host.replace(/\/.*$/, '');
+  const at = host.lastIndexOf('@');
+  if (at > 0) {
+    const [u, ...pw] = host.slice(0, at).split(':');
+    out.user = u; if (pw.length) out.pass = pw.join(':');
+    host = host.slice(at + 1);
+  }
+  const parts = host.split(':');
+  if (parts.length >= 2 && /^\d+$/.test(parts[1])) {
+    host = parts[0]; out.port = parts[1];
+    if (parts.length >= 4) { out.user = parts[2]; out.pass = parts.slice(3).join(':'); }
+  }
+  out.host = host;
+  out.user = String(out.user || '').trim();
+  out.pass = String(out.pass || '').trim();
+  return out;
+}
+
 function cleanProxy(p) {
   p = p || {};
   const type = ['none', 'http', 'https', 'socks5'].includes(p.type) ? p.type : 'none';
@@ -124,7 +153,7 @@ function cleanProxy(p) {
     type,
     host: String(p.host || '').trim(),
     port: Math.max(0, Math.min(65535, parseInt(p.port, 10) || 0)),
-    user: String(p.user || ''),
+    user: String(p.user || '').trim(),
     pass: String(p.pass || '') // já criptografada
   };
 }
@@ -978,6 +1007,7 @@ const commands = {
     let reload = false;
     if (u && u !== s.url) { s.url = u; reload = true; }
     if (proxy) {
+      proxy = parseProxyInput(proxy);
       const old = JSON.stringify(s.proxy);
       const p = cleanProxy({ ...proxy, pass: proxy.pass ? encrypt(String(proxy.pass)) : (proxy.clearPass ? '' : s.proxy.pass) });
       if (p.type === 'none') { p.host = ''; p.port = 0; p.user = ''; p.pass = ''; }
