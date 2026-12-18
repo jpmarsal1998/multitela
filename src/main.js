@@ -329,12 +329,17 @@ function scheduleReconnect(s, view, reason) {
   const delay = Math.min(60, 5 * 2 ** Math.min(r.tries - 1, 4)); // 5s, 10s, 20s, 40s, 60s...
   r.label = `Reconectando em ${delay}s (${reason})`;
   sendState();
-  r.timer = setTimeout(() => {
+  r.timer = setTimeout(async () => {
     r.timer = null;
     if (views.get(s.id) !== view || view.webContents.isDestroyed()) return;
     r.label = `Reconectando… (tentativa ${r.tries})`;
     sendState();
-    view.webContents.loadURL(s.url).catch(() => {});
+    // Com proxy: refaz a ligação com ele (o mesmo que tirar e pôr o proxy de novo).
+    // Conexões antigas pelo proxy podem ter morrido sem aviso e o jogo ficaria preso nelas.
+    const cur = site(s.id) || s;
+    if (cur.proxy && cur.proxy.type !== 'none') { try { await applyProxy(cur); } catch (_) { /* tenta assim mesmo */ } }
+    if (views.get(s.id) !== view || view.webContents.isDestroyed()) return;
+    view.webContents.loadURL(cur.url).catch(() => {});
   }, delay * 1000);
 }
 
@@ -368,20 +373,33 @@ function setupReconnect(s, view) {
     }, 30000);
   });
   wc.on('responsive', () => clearTimeout(frozenTimer));
-  wc.on('destroyed', () => { clearTimeout(frozenTimer); clearReconnect(s.id); });
+  wc.on('destroyed', () => { clearTimeout(frozenTimer); clearReconnect(s.id); setImmediate(() => { if (win && !win.isDestroyed()) sendState(); }); });
 }
 
-// Verifica a cada 20s se o texto de queda definido pelo usuário apareceu.
+// Telas de "sem internet" que os próprios jogos mostram. Só contam quando a página
+// tem pouco texto (é a tela de erro, não um chat ou notícia mencionando isso).
+const OFFLINE_TEXTS = [
+  'sem conexão com a internet', 'sem conexao com a internet', 'precisa estar online',
+  'você está offline', 'voce esta offline', 'no internet connection', 'you are offline',
+  'check your internet connection', 'verifique sua conexão'
+];
+// Verifica a cada 20s se o texto de queda (o do usuário ou uma tela de "sem internet") apareceu.
 setInterval(async () => {
   if (!state?.autoReconnect) return;
   for (const s of state.sites) {
     const v = views.get(s.id);
     const text = s.watchText.trim();
-    if (!v || !text || v.webContents.isDestroyed() || v.webContents.isLoadingMainFrame() || reconnect[s.id]?.timer) continue;
+    if (!v || v.webContents.isDestroyed() || v.webContents.isLoadingMainFrame() || reconnect[s.id]?.timer) continue;
     try {
-      const found = await v.webContents.executeJavaScript(
-        `(document.body ? document.body.innerText : '').toLowerCase().includes(${JSON.stringify(text.toLowerCase())})`, false);
-      if (found) scheduleReconnect(s, v, `apareceu "${text}"`);
+      const found = await v.webContents.executeJavaScript(`(() => {
+        const t = (document.body ? document.body.innerText : '').toLowerCase();
+        const mine = ${JSON.stringify(text.toLowerCase())};
+        if (mine && t.includes(mine)) return 'mine';
+        if (t.length < 600 && ${JSON.stringify(OFFLINE_TEXTS)}.some((x) => t.includes(x))) return 'offline';
+        return '';
+      })()`, false);
+      if (found === 'mine') scheduleReconnect(s, v, `apareceu "${text}"`);
+      else if (found === 'offline') scheduleReconnect(s, v, 'o jogo ficou sem conexão');
     } catch (_) { /* página trocando */ }
   }
 }, 20000);
