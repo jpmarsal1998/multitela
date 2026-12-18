@@ -660,6 +660,9 @@ const loginStatus = {};       // id -> último aviso do login automático       
 function applyZoom(s, view) {
   if (!view || view.webContents.isDestroyed()) return;
   const wc = view.webContents;
+  // Só com a página já montada: ligar a emulação antes de a aba ter processo/tela
+  // derruba o app inteiro (fecha na hora ao abrir com contas que têm zoom).
+  if (!view.pageReady || wc.isCrashed()) return;
   const z = Math.min(3, Math.max(0.25, Number(s && s.zoom) || 1));
   const b = view.getBounds();
   if (Math.abs(z - 1) < 0.005 || b.width < 20 || b.height < 20) {
@@ -732,8 +735,12 @@ function createView(s) {
   const wc = view.webContents;
   wc.setAudioMuted(s.muted);
   // Página nova: aplica o zoom de novo (a emulação pode não sobreviver à troca de página).
-  wc.on('did-navigate', () => { view.emu = null; applyZoom(site(s.id) || s, view); });
-  wc.on('did-finish-load', () => applyZoom(site(s.id) || s, view));
+  wc.on('did-start-navigation', (d) => {
+    if (d && d.isMainFrame && !d.isSameDocument) { view.pageReady = false; view.emu = null; }
+  });
+  wc.on('dom-ready', () => { view.pageReady = true; view.emu = null; applyZoom(site(s.id) || s, view); });
+  wc.on('did-finish-load', () => { view.pageReady = true; applyZoom(site(s.id) || s, view); });
+  wc.on('render-process-gone', () => { view.pageReady = false; view.emu = null; });
   wc.on('page-favicon-updated', (_e, icons) => saveGameIcon(s.id, icons));
   wc.setWindowOpenHandler(({ url }) => {
     // "Entrar com Google/Facebook/Discord" costuma abrir um pop-up em branco (about:blank)
