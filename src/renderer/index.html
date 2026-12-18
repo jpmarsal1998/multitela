@@ -117,6 +117,19 @@
         <label class="check"><input type="checkbox" id="borderless"> Sem bordas</label>
         <label class="check" title="Recarrega sozinho se a página cair, ficar sem internet ou travar"><input type="checkbox" id="autoReconnect"> Reconectar</label>
       </div>
+      <label class="check" title="A cada 15 s confere cada jogo aberto e avisa no status da conta: tela vazia/preta, jogo parado ou página sem resposta. Tela vazia e conta presa carregando são recuperadas sozinhas (com proxy: a conta é recriada).">
+        <input type="checkbox" id="watch"> Assistente: avisar tela preta ou jogo parado</label>
+      <div class="row">
+        <label class="check"><input type="checkbox" id="watchNotify"> Notificação do Windows</label>
+        <label class="mini" title="Jogo parado ou sem resposta por esse tempo: recarrega a conta">Recarregar parado
+          <select id="watchReload">
+            <option value="0">Não, só avisar</option>
+            <option value="2">após 2 min</option>
+            <option value="5">após 5 min</option>
+            <option value="10">após 10 min</option>
+          </select>
+        </label>
+      </div>
       <label class="check"><input type="checkbox" id="openAtLogin"> Iniciar com o Windows</label>
       <label class="check"><input type="checkbox" id="startHidden"> …já escondido na bandeja</label>
       <label class="check" title="Botão direito numa tela: ela ocupa a tela toda. Botão direito de novo ou Esc: volta."><input type="checkbox" id="rightClickFocus"> Botão direito destaca a tela</label>

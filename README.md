@@ -84,9 +84,18 @@ Opcional: em ✎, "Recarregar se aparecer o texto…" (ex.: `Desconectado`). O a
 Também recarrega sozinho quando o jogo mostra uma tela de "Sem conexão com a internet".
 Com proxy, antes de recarregar ele refaz a ligação com o proxy (igual a tirar e colocar o proxy de novo).
 
+## Assistente (aba Tela)
+A cada 15 s confere cada jogo aberto e mostra um aviso no status da conta (e uma notificação do Windows):
+- **Tela vazia**: a tela ficou toda preta ou sem nada desenhado por 30 s. O app recupera sozinho;
+  com proxy, a conta é **recriada** (igual a tirar e colocar a senha do proxy de novo).
+- **Não carregou**: ficou carregando por mais de 45 s. Também recupera sozinho.
+- **Parou de se mover**: a imagem (ou, escondida, o desenho do jogo) parou por 2 min depois de já ter se mexido.
+- **Não responde**: a página travou.
+Opcional: "Recarregar parado" após 2, 5 ou 10 min. As recuperações automáticas esperam 1, 2, 4… até 10 min entre tentativas.
+
 ## Proxy (IP diferente por conta)
 Em ✎ → Proxy: HTTP/HTTPS (com usuário e senha) ou SOCKS5 (sem senha).
-O botão **Testar IP** mostra o IP que aquela conta está usando. A senha fica criptografada pelo Windows.
+O botão **Testar IP** mostra o IP que aquela conta está usando. A senha aparece no campo e fica guardada criptografada no PC.
 Dá para colar a linha inteira do Webshare (`ip:porta:usuário:senha`) no campo Servidor.
 
 ## Taxa de quadros (aba Tela)

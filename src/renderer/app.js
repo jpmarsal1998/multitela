@@ -15,6 +15,7 @@ const siteById = (id) => state.sites.find((s) => s.id === id);
 function status(s) {
   if (!s.running) return { text: 'Em espera', cls: 'off' };
   if (s.reconnect) return { text: s.reconnect, cls: 'warn' };
+  if (s.watch) return { text: s.watch, cls: 'warn' };
   if (s.minimized) return { text: 'Minimizado', cls: 'min' };
   if (!s.active) return { text: 'Oculto', cls: 'off' };
   if (state.crashed.includes(s.id)) return { text: 'Travou', cls: 'off' };
@@ -143,8 +144,8 @@ function fillForm(li, s) {
   li.querySelector('.pHost').value = s.proxy.host;
   li.querySelector('.pPort').value = s.proxy.port || '';
   li.querySelector('.pUser').value = s.proxy.user;
-  li.querySelector('.pPass').value = '';
-  li.querySelector('.pPass').placeholder = s.proxy.hasPass ? 'Senha salva (vazio = manter)' : 'Senha';
+  li.querySelector('.pPass').value = s.proxy.pass || '';
+  li.querySelector('.pPass').placeholder = 'Senha';
   updateProxyFields(li);
 }
 function updateProxyFields(li) {
@@ -239,6 +240,10 @@ function renderSidebar() {
   $('aspect').value = state.aspect;
   $('borderless').checked = state.borderless;
   $('autoReconnect').checked = state.autoReconnect;
+  $('watch').checked = state.watch;
+  $('watchNotify').checked = state.watchNotify;
+  $('watchNotify').disabled = !state.watch;
+  if (document.activeElement !== $('watchReload')) $('watchReload').value = String(state.watchReload);
   if (document.activeElement !== $('fitWidth')) $('fitWidth').value = state.fitWidth;
   $('columns').disabled = viewMode() !== 'grade';
 
@@ -572,6 +577,9 @@ $('aspect').addEventListener('change', (e) => cmd('aspect', { value: e.target.va
 $('fitWidth').addEventListener('change', (e) => cmd('fitWidth', { value: e.target.value }));
 $('borderless').addEventListener('change', () => cmd('borderless'));
 $('autoReconnect').addEventListener('change', () => cmd('autoReconnect'));
+$('watch').addEventListener('change', () => cmd('watch'));
+$('watchNotify').addEventListener('change', () => cmd('watchNotify'));
+$('watchReload').addEventListener('change', (e) => cmd('watchReload', { value: e.target.value }));
 $('rightClickFocus').addEventListener('change', () => cmd('rightClickFocus'));
 $('openAtLogin').addEventListener('change', () => cmd('openAtLogin'));
 $('fpsCustom').addEventListener('change', (e) => cmd('fps', { value: 'custom', custom: e.target.value }));

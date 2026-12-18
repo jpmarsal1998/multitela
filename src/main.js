@@ -1,6 +1,6 @@
 'use strict';
 const {
-  app, BrowserWindow, WebContentsView, ipcMain, session, shell, Menu, Tray, net, safeStorage, nativeImage
+  app, BrowserWindow, WebContentsView, ipcMain, session, shell, Menu, Tray, net, safeStorage, nativeImage, Notification
 } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -210,6 +210,9 @@ function loadState() {
     sidebarOpen: data.sidebarOpen !== false,
     featuredId: data.featuredId || null,
     autoReconnect: data.autoReconnect !== false,
+    watch: data.watch !== false,               // assistente: avisa tela preta / jogo parado
+    watchNotify: data.watchNotify !== false,   // ...com notificação do Windows
+    watchReload: [0, 2, 5, 10].includes(Number(data.watchReload)) ? Number(data.watchReload) : 0, // recarregar após N min (0 = só avisar)
     rightClickFocus: data.rightClickFocus !== false, // botão direito = destacar a tela
     openAtLogin: !!data.openAtLogin,   // iniciar junto com o Windows
     fps: FPS_CHOICES.includes(String(data.fps)) ? String(data.fps) : 'auto',
@@ -360,11 +363,20 @@ function setupReconnect(s, view) {
     if (!isMainFrame || IGNORE_ERRORS.has(code)) return;
     scheduleReconnect(s, view, 'sem conexão: ' + desc);
   });
+  wc.on('did-start-navigation', (d) => { if (d.isMainFrame && !d.isSameDocument) view.loadStart = Date.now(); });
   wc.on('did-finish-load', () => {
+    view.loadedAt = Date.now(); // o assistente espera 30s depois de carregar
+    // Recomeça a observação, mas o aviso de tela vazia fica até a tela voltar de verdade.
+    const w = watchInfo[s.id];
+    if (w) {
+      Object.assign(w, { sig: null, moved: false, frames: -1, blackSince: 0, stillSince: 0 });
+      for (const k of ['still', 'frozen']) watchUnflag(s.id, k);
+    }
     // Carregou de verdade: zera as tentativas.
     if (reconnect[s.id] && !reconnect[s.id].timer) { clearReconnect(s.id); sendState(); }
   });
   wc.on('unresponsive', () => {
+    watchFlag(s.id, 'frozen');
     // Página congelada por 30s seguidos: reinicia a aba.
     clearTimeout(frozenTimer);
     frozenTimer = setTimeout(() => {
@@ -372,7 +384,7 @@ function setupReconnect(s, view) {
       wc.forcefullyCrashRenderer(); // dispara render-process-gone -> reconecta
     }, 30000);
   });
-  wc.on('responsive', () => clearTimeout(frozenTimer));
+  wc.on('responsive', () => { clearTimeout(frozenTimer); watchUnflag(s.id, 'frozen'); });
   wc.on('destroyed', () => { clearTimeout(frozenTimer); clearReconnect(s.id); setImmediate(() => { if (win && !win.isDestroyed()) sendState(); }); });
 }
 
@@ -403,6 +415,152 @@ setInterval(async () => {
     } catch (_) { /* página trocando */ }
   }
 }, 20000);
+
+// ---------- Assistente: tela preta, jogo parado, sem resposta ----------
+// A cada 15s olha cada jogo aberto:
+//  - tela que aparece: tira uma miniatura da imagem. Toda preta = "tela preta";
+//    igual por 2 min, depois de já ter se mexido = "parou de se mover";
+//  - tela escondida (roda por relógio): conta os quadros que o jogo pede; parou de pedir
+//    depois de já ter pedido = "parou de se mover";
+//  - página travada (o Chrome avisa) = "não responde".
+// Só avisa (no status da conta e numa notificação). Opcional: recarrega após N minutos.
+const WATCH_MS = 15000;
+const BLACK_AFTER = 30000, STILL_AFTER = 120000;
+const watchInfo = {}; // id -> { sig, moved, frames, blackSince, stillSince, flags:{kind:since}, notified:Set }
+const WATCH_TEXT = { black: 'Tela vazia', still: 'Parou de se mover', frozen: 'Não responde', loading: 'Não carregou' };
+const LOAD_STUCK = 45000;
+// Recupera uma conta com tela vazia ou presa carregando. Com proxy: recria a conta do
+// zero (o mesmo que tirar e pôr a senha do proxy de novo), porque recarregar não basta
+// quando a ligação com o proxy morreu. Espera cada vez mais entre tentativas.
+const recoverInfo = {}; // id -> { n, next }
+function recoverAccount(s, v, kind) {
+  if (!state.autoReconnect) return;
+  const r = recoverInfo[s.id] || (recoverInfo[s.id] = { n: 0, next: 0 });
+  const now = Date.now();
+  if (now < r.next) return;
+  r.n += 1;
+  r.next = now + Math.min(10, 2 ** (r.n - 1)) * 60000; // 1, 2, 4, 8, 10 min
+  if (s.proxy && s.proxy.type !== 'none') {
+    loginStatus[s.id] = `Recriada pelo assistente (${WATCH_TEXT[kind].toLowerCase()})`;
+    destroyView(s.id);
+    syncViews();
+  } else {
+    scheduleReconnect(s, v, WATCH_TEXT[kind].toLowerCase());
+  }
+}
+function watchOf(id) { return watchInfo[id] || (watchInfo[id] = { sig: null, moved: false, frames: -1, blackSince: 0, stillSince: 0, flags: {}, notified: new Set() }); }
+function watchFlag(id, kind) {
+  const w = watchOf(id);
+  if (w.flags[kind]) return;
+  w.flags[kind] = Date.now();
+  sendState();
+  const s = site(id);
+  if (s && state.watch && state.watchNotify && !w.notified.has(kind) && Notification.isSupported()) {
+    w.notified.add(kind);
+    const n = new Notification({ title: `${APP_TITLE}: ${s.name}`, body: `${WATCH_TEXT[kind]} (${s.game || s.url})`, silent: false });
+    n.on('click', () => { if (win) { fromTray(); if (win.isMinimized()) win.restore(); win.focus(); } showGameOf(s); syncViews(); });
+    n.show();
+  }
+}
+function watchUnflag(id, kind) {
+  const w = watchInfo[id];
+  if (!w || !w.flags[kind]) return;
+  delete w.flags[kind];
+  w.notified.delete(kind);
+  sendState();
+}
+function watchReset(id) { delete watchInfo[id]; }
+// Texto do aviso mais antigo da conta, ex.: "⚠ Tela preta há 2 min".
+function watchLabel(id) {
+  const w = watchInfo[id];
+  if (!state.watch || !w) return '';
+  const k = Object.keys(w.flags).sort((a, b) => w.flags[a] - w.flags[b])[0];
+  if (!k) return '';
+  const min = Math.floor((Date.now() - w.flags[k]) / 60000);
+  return `⚠ ${WATCH_TEXT[k]}` + (min >= 1 ? ` há ${min} min` : '');
+}
+// Miniatura 32x18: brilho médio/máximo e uma "assinatura" para comparar com a anterior.
+function thumbStats(img) {
+  const small = img.resize({ width: 32, height: 18, quality: 'good' });
+  const { width, height } = small.getSize();
+  const bmp = small.toBitmap(); // BGRA
+  const sig = new Uint8Array(width * height);
+  let max = 0;
+  for (let i = 0, j = 0; i + 3 < bmp.length && j < sig.length; i += 4, j++) {
+    const l = (bmp[i] * 0.114 + bmp[i + 1] * 0.587 + bmp[i + 2] * 0.299) | 0;
+    sig[j] = l; if (l > max) max = l;
+  }
+  return { sig, max, min: sig.length ? Math.min(...sig) : 0, n: sig.length };
+}
+function sigDiff(a, b) {
+  if (!a || !b || a.length !== b.length) return 255;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d += Math.abs(a[i] - b[i]);
+  return d / a.length;
+}
+async function watchOne(s, v) {
+  const wc = v.webContents;
+  const w = watchOf(s.id);
+  const now = Date.now();
+  if (wc.isDestroyed() || reconnect[s.id]) return;
+  // Presa carregando (comum quando a ligação com o proxy morreu).
+  if (wc.isLoadingMainFrame()) {
+    if (now - (v.loadStart || now) >= LOAD_STUCK) { watchFlag(s.id, 'loading'); recoverAccount(s, v, 'loading'); }
+    return;
+  }
+  watchUnflag(s.id, 'loading');
+  if (now - (v.loadedAt || now) < 30000) return;
+  if (seenIds.has(s.id) && !isLight(s)) {
+    const b = v.getBounds();
+    if (b.width < 50 || b.height < 50) return;
+    let st;
+    try {
+      const img = await wc.capturePage();
+      // Imagem vazia: a página não desenhou nada ainda.
+      st = img.isEmpty() ? { sig: null, max: 0, min: 0, n: 0 } : thumbStats(img);
+    } catch (_) { return; }
+    // Tela vazia: a imagem inteira de uma cor só (preta ou o fundo sem nada desenhado).
+    const blank = st.max < 24 || st.max - st.min < 6;
+    if (blank) {
+      w.blackSince = w.blackSince || now;
+      if (now - w.blackSince >= BLACK_AFTER) { watchFlag(s.id, 'black'); recoverAccount(s, v, 'black'); }
+    } else { w.blackSince = 0; watchUnflag(s.id, 'black'); if (recoverInfo[s.id] && w.moved) delete recoverInfo[s.id]; }
+    const d = sigDiff(st.sig, w.sig);
+    w.sig = st.sig;
+    if (d > 0.5) { w.moved = true; w.stillSince = 0; watchUnflag(s.id, 'still'); }
+    else if (w.moved && !blank) { w.stillSince = w.stillSince || now; if (now - w.stillSince >= STILL_AFTER) watchFlag(s.id, 'still'); }
+    w.frames = -1;
+  } else {
+    // Escondida: quadros pedidos pelo jogo (contador do limitador). Sem limitador: não dá para saber.
+    let f = -1;
+    try { f = await wc.executeJavaScript('typeof window.__mtFrames === "number" ? window.__mtFrames : -1', false); } catch (_) { return; }
+    w.sig = null; w.blackSince = 0; watchUnflag(s.id, 'black');
+    if (f < 0) { w.frames = -1; return; }
+    if (w.frames >= 0 && f > w.frames) { w.moved = true; w.stillSince = 0; watchUnflag(s.id, 'still'); }
+    else if (w.frames >= 0 && w.moved) { w.stillSince = w.stillSince || now; if (now - w.stillSince >= STILL_AFTER) watchFlag(s.id, 'still'); }
+    w.frames = f;
+  }
+  // Recarregar sozinho depois de N minutos com aviso.
+  if (state.watchReload && state.autoReconnect) {
+    const since = Math.min(...Object.values(w.flags), Infinity);
+    if (since !== Infinity && now - since >= state.watchReload * 60000) {
+      const kind = Object.keys(w.flags)[0];
+      watchReset(s.id);
+      scheduleReconnect(s, v, WATCH_TEXT[kind].toLowerCase());
+    }
+  }
+}
+setInterval(async () => {
+  if (!state || !state.watch) return;
+  for (const s of state.sites) {
+    const v = views.get(s.id);
+    if (!v || !s.running) { if (watchInfo[s.id]) watchReset(s.id); continue; }
+    try { await watchOne(s, v); } catch (_) { /* página trocando */ }
+  }
+  for (const id of Object.keys(watchInfo)) if (!views.has(id)) delete watchInfo[id];
+  // Atualiza o "há N min" dos avisos.
+  if (Object.values(watchInfo).some((w) => Object.keys(w.flags).length)) sendState();
+}, WATCH_MS);
 
 // ---------- Painéis ----------
 let win;          // janela principal
@@ -784,9 +942,10 @@ function publicState() {
     ...state,
     sites: state.sites.map((s) => ({
       ...s,
-      proxy: { ...s.proxy, pass: '', hasPass: !!s.proxy.pass },
+      // App pessoal: a senha do proxy aparece preenchida no editor (no disco continua criptografada).
+      proxy: { ...s.proxy, pass: decrypt(s.proxy.pass), hasPass: !!s.proxy.pass },
       login: { ...s.login, pass: '', hasPass: !!s.login.pass },
-      ip: lastIp[s.id] || '', reconnect: reconnect[s.id]?.label || '', loginStatus: loginStatus[s.id] || ''
+      ip: lastIp[s.id] || '', reconnect: reconnect[s.id]?.label || '', watch: watchLabel(s.id), loginStatus: loginStatus[s.id] || ''
     })),
     soloId,
     edition: EDITION ? APP_TITLE : '',
@@ -1027,7 +1186,9 @@ const commands = {
     if (proxy) {
       proxy = parseProxyInput(proxy);
       const old = JSON.stringify(s.proxy);
-      const p = cleanProxy({ ...proxy, pass: proxy.pass ? encrypt(String(proxy.pass)) : (proxy.clearPass ? '' : s.proxy.pass) });
+      // O campo vem preenchido com a senha salva: igual = mantém; vazio = apaga.
+      const same = proxy.pass === decrypt(s.proxy.pass);
+      const p = cleanProxy({ ...proxy, pass: same ? s.proxy.pass : (proxy.pass ? encrypt(String(proxy.pass)) : '') });
       if (p.type === 'none') { p.host = ''; p.port = 0; p.user = ''; p.pass = ''; }
       s.proxy = p;
       if (JSON.stringify(p) !== old) {
@@ -1097,6 +1258,9 @@ const commands = {
   sidebar() { if (soloId) soloId = null; else state.sidebarOpen = !state.sidebarOpen; },
   rightClickFocus() { state.rightClickFocus = !state.rightClickFocus; },
   unsolo() { soloId = null; },
+  watch() { state.watch = !state.watch; if (!state.watch) for (const id of Object.keys(watchInfo)) watchReset(id); },
+  watchNotify() { state.watchNotify = !state.watchNotify; },
+  watchReload({ value }) { const n = Number(value); if ([0, 2, 5, 10].includes(n)) state.watchReload = n; },
   autoReconnect() {
     state.autoReconnect = !state.autoReconnect;
     if (!state.autoReconnect) for (const id of Object.keys(reconnect)) clearReconnect(id);
@@ -1227,6 +1391,8 @@ function applyLoginItem() {
 }
 
 Menu.setApplicationMenu(null);
+// Notificações do Windows precisam do id do app (o mesmo do instalador).
+if (process.platform === 'win32') app.setAppUserModelId(EDITION ? 'local.multitela.' + String(EDITION.id).replace(/[^\w-]/g, '') : 'local.multitela.app');
 app.whenReady().then(async () => {
   state = loadState();
   // Taxa do monitor principal até a janela abrir (depois: a do monitor onde ela está).

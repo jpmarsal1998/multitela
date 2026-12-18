@@ -1,6 +1,6 @@
 {
   "name": "multitela",
-  "version": "1.10.0",
+  "version": "1.11.0",
   "description": "Vários painéis de navegador lado a lado, cada um com sessão isolada, sem limite de telas",
   "main": "src/main.js",
   "author": "MultiTela",
