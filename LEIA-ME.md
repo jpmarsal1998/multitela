@@ -77,6 +77,7 @@ Vários jogos e contas lado a lado, cada conta com **login e cookies isolados**,
 ## Tela
 - **Layout**: Grade, Destaque (uma tela grande + as outras ao lado) ou Janelas (cada jogo na sua janela do Windows).
 - **Proporção**: Livre, 16:9, 16:10, 4:3 ou 21:9 (o jogo não estica).
+- **Zoom (− / +)**: aumenta ou diminui a tela inteira, **inclusive o desenho do jogo** (mapa, personagens), como uma foto. Os cliques continuam no lugar certo.
 - **⤢ Ajuste automático**: zoom para o jogo caber no painel (use "Largura p/ ajuste" = largura em que o jogo foi feito).
 - **Sem bordas**: tira as barras e os espaços entre os painéis.
 - **Bandeja**: esconde o app perto do relógio do Windows; os jogos continuam rodando.

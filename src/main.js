@@ -652,8 +652,32 @@ let soloId = null;
 const lastIp = {};
 const loginStatus = {};       // id -> último aviso do login automático            // id -> texto do último teste de IP
 
+// Zoom da conta: aumenta/diminui TUDO, inclusive o desenho do jogo (canvas).
+// O zoom comum do navegador só mudava a interface do site: o jogo se ajustava ao novo
+// tamanho e o mundo continuava do mesmo tamanho. Aqui a página "acha" que a tela é
+// maior/menor (tamanho do painel ÷ zoom) e a imagem inteira é reduzida/ampliada,
+// como uma foto. Os cliques são convertidos junto.
 function applyZoom(s, view) {
-  if (view && !view.webContents.isDestroyed()) view.webContents.setZoomFactor(s.zoom);
+  if (!view || view.webContents.isDestroyed()) return;
+  const wc = view.webContents;
+  const z = Math.min(3, Math.max(0.25, Number(s && s.zoom) || 1));
+  const b = view.getBounds();
+  if (Math.abs(z - 1) < 0.005 || b.width < 20 || b.height < 20) {
+    if (view.emu) { try { wc.disableDeviceEmulation(); } catch (_) { /* aba fechando */ } view.emu = null; }
+    if (wc.getZoomFactor() !== 1) wc.setZoomFactor(1);
+    return;
+  }
+  const width = Math.round(b.width / z), height = Math.round(b.height / z);
+  const key = `${width}x${height}@${z}`;
+  if (wc.getZoomFactor() !== 1) wc.setZoomFactor(1);
+  if (view.emu === key) return;
+  view.emu = key;
+  try {
+    wc.enableDeviceEmulation({
+      screenPosition: 'desktop', screenSize: { width, height },
+      viewPosition: { x: 0, y: 0 }, deviceScaleFactor: 0, viewSize: { width, height }, scale: z
+    });
+  } catch (_) { view.emu = null; }
 }
 
 // Ícone do jogo na barra de jogos: o favicon do site, guardado uma vez por jogo.
@@ -707,8 +731,9 @@ function createView(s) {
   view.host = null;
   const wc = view.webContents;
   wc.setAudioMuted(s.muted);
-  wc.on('did-finish-load', () => applyZoom(s, view));
-  wc.on('did-navigate', () => applyZoom(s, view));
+  // Página nova: aplica o zoom de novo (a emulação pode não sobreviver à troca de página).
+  wc.on('did-navigate', () => { view.emu = null; applyZoom(site(s.id) || s, view); });
+  wc.on('did-finish-load', () => applyZoom(site(s.id) || s, view));
   wc.on('page-favicon-updated', (_e, icons) => saveGameIcon(s.id, icons));
   wc.setWindowOpenHandler(({ url }) => {
     // "Entrar com Google/Facebook/Discord" costuma abrir um pop-up em branco (about:blank)
@@ -878,11 +903,13 @@ function aspectFit(r) {
 }
 
 function autoFit(s, view) {
-  if (!s.autoFit || !view) return;
+  if (!view) return;
+  if (!s.autoFit) { applyZoom(s, view); return; } // tamanho do painel mudou: refaz o zoom
   const { width } = view.getBounds();
   if (!width) return;
   const z = Math.min(3, Math.max(0.25, Math.round((width / state.fitWidth) * 100) / 100));
-  if (z !== s.zoom) { s.zoom = z; applyZoom(s, view); save(); }
+  if (z !== s.zoom) { s.zoom = z; save(); }
+  applyZoom(s, view);
 }
 
 // Colunas automáticas: testa todas e fica com a que deixa cada jogo MAIOR
