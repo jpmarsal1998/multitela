@@ -283,18 +283,49 @@ async function applyProxy(s) {
   await ses.closeAllConnections();
 }
 
-// Usuário/senha do proxy (HTTP/HTTPS). Procura o painel pelo endereço do proxy.
-function proxyCredentials(authInfo) {
-  if (!authInfo?.isProxy) return null;
-  const key = `${authInfo.host}:${authInfo.port}`.toLowerCase();
-  const s = state.sites.find((x) => x.proxy.type !== 'none' && proxyKey(x.proxy) === key && x.proxy.user);
-  return s ? { user: s.proxy.user, pass: decrypt(s.proxy.pass) } : null;
+// Usuário/senha do proxy (HTTP/HTTPS). Usa a conta dona da página (pela sessão dela);
+// só se não achar, procura pelo endereço do proxy.
+const proxyAsks = {}; // id -> momentos em que o proxy pediu a senha (para notar senha recusada)
+function siteOfSession(ses) {
+  if (!ses) return null;
+  return state.sites.find((x) => session.fromPartition(partitionOf(x.id)) === ses) || null;
 }
-app.on('login', (event, _wc, _details, authInfo, callback) => {
-  const c = proxyCredentials(authInfo);
+function proxyCredentials(authInfo, owner) {
+  if (!authInfo?.isProxy) return null;
+  let s = owner && owner.proxy.type !== 'none' && owner.proxy.user ? owner : null;
+  if (!s) {
+    const key = `${authInfo.host}:${authInfo.port}`.toLowerCase();
+    s = state.sites.find((x) => x.proxy.type !== 'none' && proxyKey(x.proxy) === key && x.proxy.user);
+  }
+  if (!s) return null;
+  // O proxy pedindo a senha várias vezes seguidas = ele está recusando.
+  const now = Date.now();
+  const asks = (proxyAsks[s.id] || []).filter((t) => now - t < 30000);
+  asks.push(now);
+  proxyAsks[s.id] = asks;
+  if (asks.length > 6) {
+    loginStatus[s.id] = 'O proxy recusou o usuário/senha: confira em ✎';
+    sendState();
+  }
+  return { user: s.proxy.user, pass: decrypt(s.proxy.pass) };
+}
+app.on('login', (event, wc, _details, authInfo, callback) => {
+  let owner = null;
+  try { owner = wc ? (siteOfContents(wc) || siteOfSession(wc.session)) : null; } catch (_) { /* aba fechando */ }
+  const c = proxyCredentials(authInfo, owner);
   if (c) { event.preventDefault(); callback(c.user, c.pass); }
 });
 
+// Erro do "Testar IP" em português (o código fica no fim, para pesquisar).
+function ipError(e) {
+  const m = String(e || '');
+  const why = /ERR_ABORTED|PROXY_AUTH/.test(m) ? 'o proxy não aceitou o usuário/senha'
+    : /TUNNEL_CONNECTION_FAILED/.test(m) ? 'o proxy recusou a conexão (fora do ar, sem tráfego ou bloqueou o site)'
+    : /PROXY_CONNECTION_FAILED|CONNECTION_REFUSED|NAME_NOT_RESOLVED|ADDRESS_UNREACHABLE/.test(m) ? 'não consegui falar com o proxy (servidor/porta errados ou fora do ar)'
+    : /tempo esgotado|TIMED_OUT/.test(m) ? 'o proxy não respondeu a tempo'
+    : '';
+  return why ? `${why} (${m})` : m;
+}
 function testIp(s) {
   return new Promise((resolve) => {
     const req = net.request({
@@ -304,7 +335,7 @@ function testIp(s) {
     });
     const timer = setTimeout(() => { req.abort(); resolve({ error: 'tempo esgotado' }); }, 15000);
     req.on('login', (authInfo, cb) => {
-      const c = proxyCredentials(authInfo);
+      const c = proxyCredentials(authInfo, s);
       c ? cb(c.user, c.pass) : cb();
     });
     req.on('response', (res) => {
@@ -398,6 +429,12 @@ const OFFLINE_TEXTS = [
   'você está offline', 'voce esta offline', 'no internet connection', 'you are offline',
   'check your internet connection', 'verifique sua conexão'
 ];
+// Aviso de queda que o próprio jogo mostra por cima do jogo ("Conexão perdida. Reconectando…").
+// O jogo tenta voltar sozinho; se o aviso continuar por ~1 min, o app recarrega a conta.
+// (Não usa só "reconectando": o jogo mostra isso também para outros jogadores do grupo.)
+const LOST_TEXTS = ['conexão perdida', 'conexao perdida', 'connection lost', 'lost connection', 'disconnected from server', 'desconectado do servidor'];
+const LOST_CHECKS = 3; // 3 verificações seguidas (de 20 em 20 s)
+const lostCount = {};
 // Verifica a cada 20s se o texto de queda (o do usuário ou uma tela de "sem internet") apareceu.
 setInterval(async () => {
   if (!state?.autoReconnect) return;
@@ -411,10 +448,16 @@ setInterval(async () => {
         const mine = ${JSON.stringify(text.toLowerCase())};
         if (mine && t.includes(mine)) return 'mine';
         if (t.length < 600 && ${JSON.stringify(OFFLINE_TEXTS)}.some((x) => t.includes(x))) return 'offline';
+        if (${JSON.stringify(LOST_TEXTS)}.some((x) => t.includes(x))) return 'lost';
         return '';
       })()`, false);
+      lostCount[s.id] = found === 'lost' ? (lostCount[s.id] || 0) + 1 : 0;
       if (found === 'mine') scheduleReconnect(s, v, `apareceu "${text}"`);
       else if (found === 'offline') scheduleReconnect(s, v, 'o jogo ficou sem conexão');
+      else if (found === 'lost' && lostCount[s.id] >= LOST_CHECKS) {
+        lostCount[s.id] = 0;
+        scheduleReconnect(s, v, 'conexão perdida há 1 min');
+      }
     } catch (_) { /* página trocando */ }
   }
 }, 20000);
@@ -664,7 +707,7 @@ function createView(s) {
     // "Testar IP"). Assim o usuário/senha já ficam aceitos e o jogo não começa travado.
     if (s.proxy.type !== 'none' && !wc.isDestroyed()) {
       const r = await testIp(s).catch(() => ({ error: 'falhou' }));
-      lastIp[s.id] = r.ip ? 'IP: ' + r.ip : 'Falhou: ' + r.error;
+      lastIp[s.id] = r.ip ? 'IP: ' + r.ip : 'Falhou: ' + ipError(r.error);
       if (!r.ip && s.proxy.user && !decrypt(s.proxy.pass)) loginStatus[s.id] = 'Senha do proxy vazia: digite de novo em ✎';
       sendState();
     }
@@ -1248,9 +1291,9 @@ const commands = {
   async testIp({ id }) {
     const s = site(id); if (!s) return;
     lastIp[s.id] = 'testando…'; sendState();
-    await applyProxy(s);
+    // Sem refazer o proxy aqui: isso derrubava a conexão do jogo que estava rodando.
     const r = await testIp(s);
-    lastIp[s.id] = r.ip ? 'IP: ' + r.ip : 'Falhou: ' + r.error;
+    lastIp[s.id] = r.ip ? 'IP: ' + r.ip : 'Falhou: ' + ipError(r.error);
   },
   columns({ value }) { state.columns = value === 'auto' ? 'auto' : Math.max(1, Math.min(12, Number(value) || 1)); },
   // Com um jogo escolhido na barra de jogos, o layout vale só para ele.

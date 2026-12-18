@@ -86,6 +86,7 @@ Recarrega sozinho se a página cair, travar por 30 s ou ficar sem internet
 (tentativas em 5 s, 10 s, 20 s, 40 s e depois a cada 60 s).
 Opcional: em ✎, "Recarregar se aparecer o texto…" (ex.: `Desconectado`). O app procura esse texto a cada 20 s.
 Também recarrega sozinho quando o jogo mostra uma tela de "Sem conexão com a internet".
+Se o jogo mostrar "Conexão perdida. Reconectando…" por mais de ~1 min, a conta também é recarregada.
 Com proxy, antes de recarregar ele refaz a ligação com o proxy (igual a tirar e colocar o proxy de novo).
 
 ## Assistente (aba Tela)
@@ -100,7 +101,7 @@ Opcional: "Recarregar parado" após 2, 5 ou 10 min. As recuperações automátic
 ## Proxy (IP diferente por conta)
 Em ✎ → Proxy: HTTP/HTTPS (com usuário e senha) ou SOCKS5 (sem senha).
 O botão **Testar IP** mostra o IP que aquela conta está usando. A senha aparece no campo e fica guardada no PC. Ao abrir, cada conta com proxy faz uma conexão de teste antes de carregar o jogo.
-Dá para colar a linha inteira do Webshare (`ip:porta:usuário:senha`) no campo Servidor.
+Se falhar, o "Testar IP" explica o motivo (senha recusada, proxy fora do ar…). Dá para colar a linha inteira do Webshare (`ip:porta:usuário:senha`) no campo Servidor.
 
 ## Taxa de quadros (aba Tela)
 - **Automático** (padrão): os jogos acompanham a taxa do seu monitor (60, 144, 240 Hz…).
