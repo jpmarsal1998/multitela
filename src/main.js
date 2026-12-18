@@ -316,6 +316,41 @@ app.on('login', (event, wc, _details, authInfo, callback) => {
   if (c) { event.preventDefault(); callback(c.user, c.pass); }
 });
 
+// Pergunta direto ao proxy (sem o Chrome no meio) o que ele responde a um pedido de túnel.
+// O Chrome só diz "ERR_TUNNEL_CONNECTION_FAILED"; aqui aparece o motivo real (402, 403, 407…).
+function askProxy(p, pass) {
+  return new Promise((resolve) => {
+    const sock = require('net').connect({ host: p.host, port: p.port });
+    let buf = '';
+    const done = (r) => { clearTimeout(timer); sock.destroy(); resolve(r); };
+    const timer = setTimeout(() => done({ error: 'o proxy não respondeu em 10 s' }), 10000);
+    sock.on('connect', () => {
+      const auth = p.user ? `Proxy-Authorization: Basic ${Buffer.from(`${p.user}:${pass}`).toString('base64')}\r\n` : '';
+      sock.write(`CONNECT api.ipify.org:443 HTTP/1.1\r\nHost: api.ipify.org:443\r\n${auth}\r\n`);
+    });
+    sock.on('data', (d) => {
+      buf += d.toString('latin1');
+      const end = buf.indexOf('\r\n\r\n');
+      if (end < 0 && buf.length < 4000) return;
+      const m = buf.match(/^HTTP\/[\d.]+\s+(\d{3})\s*([^\r\n]*)/);
+      const body = end >= 0 ? buf.slice(end + 4, end + 160).replace(/\s+/g, ' ').trim() : '';
+      done(m ? { code: Number(m[1]), text: m[2], body } : { error: 'resposta estranha do proxy' });
+    });
+    sock.on('error', (e) => done({ error: 'não consegui conectar no proxy (' + (e.code || e.message) + ')' }));
+  });
+}
+function proxyAnswer(r) {
+  if (r.error) return r.error;
+  const why = {
+    200: 'o proxy aceitou (o problema pode ser passageiro: teste de novo)',
+    402: 'o proxy diz que acabou o tráfego/plano',
+    403: 'o proxy bloqueou este acesso (site bloqueado ou seu IP não autorizado)',
+    407: 'usuário ou senha do proxy recusados',
+    429: 'muitas conexões: o proxy está limitando',
+    502: 'o proxy não conseguiu chegar ao site', 503: 'o proxy está fora do ar/sobrecarregado', 504: 'o proxy demorou demais para chegar ao site'
+  }[r.code] || 'resposta do proxy';
+  return `${why} — resposta: ${r.code} ${r.text}${r.body ? ' · ' + r.body : ''}`;
+}
 // Erro do "Testar IP" em português (o código fica no fim, para pesquisar).
 function ipError(e) {
   const m = String(e || '');
@@ -708,6 +743,9 @@ function createView(s) {
     if (s.proxy.type !== 'none' && !wc.isDestroyed()) {
       const r = await testIp(s).catch(() => ({ error: 'falhou' }));
       lastIp[s.id] = r.ip ? 'IP: ' + r.ip : 'Falhou: ' + ipError(r.error);
+      if (!r.ip && s.proxy.type === 'http' && /TUNNEL/.test(String(r.error))) {
+        lastIp[s.id] = 'Falhou: ' + proxyAnswer(await askProxy(s.proxy, decrypt(s.proxy.pass)));
+      }
       if (!r.ip && s.proxy.user && !decrypt(s.proxy.pass)) loginStatus[s.id] = 'Senha do proxy vazia: digite de novo em ✎';
       sendState();
     }
@@ -1294,6 +1332,11 @@ const commands = {
     // Sem refazer o proxy aqui: isso derrubava a conexão do jogo que estava rodando.
     const r = await testIp(s);
     lastIp[s.id] = r.ip ? 'IP: ' + r.ip : 'Falhou: ' + ipError(r.error);
+    // Proxy HTTP recusou: mostra o que ele respondeu de verdade.
+    if (!r.ip && s.proxy.type === 'http' && s.proxy.host && s.proxy.port) {
+      sendState();
+      lastIp[s.id] = 'Falhou: ' + proxyAnswer(await askProxy(s.proxy, decrypt(s.proxy.pass)));
+    }
   },
   columns({ value }) { state.columns = value === 'auto' ? 'auto' : Math.max(1, Math.min(12, Number(value) || 1)); },
   // Com um jogo escolhido na barra de jogos, o layout vale só para ele.
