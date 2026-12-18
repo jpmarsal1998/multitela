@@ -215,6 +215,8 @@ function loadState() {
     autoReconnect: data.autoReconnect !== false,
     watch: data.watch !== false,               // assistente: avisa tela preta / jogo parado
     watchNotify: data.watchNotify !== false,   // ...com notificação do Windows
+    // Zoom do jogo inteiro (desenho incluído) é opcional: pesa na placa de vídeo com zoom < 100%.
+    zoomFull: data.zoomFull === true,
     watchReload: [0, 2, 5, 10].includes(Number(data.watchReload)) ? Number(data.watchReload) : 0, // recarregar após N min (0 = só avisar)
     rightClickFocus: data.rightClickFocus !== false, // botão direito = destacar a tela
     openAtLogin: !!data.openAtLogin,   // iniciar junto com o Windows
@@ -657,16 +659,32 @@ const loginStatus = {};       // id -> último aviso do login automático       
 // tamanho e o mundo continuava do mesmo tamanho. Aqui a página "acha" que a tela é
 // maior/menor (tamanho do painel ÷ zoom) e a imagem inteira é reduzida/ampliada,
 // como uma foto. Os cliques são convertidos junto.
+// Sai da emulação de tela. O Chromium mantém a escala antiga até a página recarregar
+// (testado: desligar e redimensionar não bastam), então recarrega a conta uma vez.
+function endEmulation(view) {
+  const wc = view.webContents;
+  view.emu = null;
+  try { wc.disableDeviceEmulation(); } catch (_) { return; }
+  if (view.pageReady && !wc.isDestroyed()) wc.reload();
+}
+
 function applyZoom(s, view) {
   if (!view || view.webContents.isDestroyed()) return;
   const wc = view.webContents;
+  const zl = Math.min(3, Math.max(0.25, Number(s && s.zoom) || 1));
+  // Padrão: zoom comum do navegador (leve). Só a interface do site muda de tamanho.
+  if (!state.zoomFull) {
+    if (view.emu) endEmulation(view);
+    if (Math.abs(wc.getZoomFactor() - zl) > 0.001) wc.setZoomFactor(zl);
+    return;
+  }
   // Só com a página já montada: ligar a emulação antes de a aba ter processo/tela
   // derruba o app inteiro (fecha na hora ao abrir com contas que têm zoom).
   if (!view.pageReady || wc.isCrashed()) return;
   const z = Math.min(3, Math.max(0.25, Number(s && s.zoom) || 1));
   const b = view.getBounds();
   if (Math.abs(z - 1) < 0.005 || b.width < 20 || b.height < 20) {
-    if (view.emu) { try { wc.disableDeviceEmulation(); } catch (_) { /* aba fechando */ } view.emu = null; }
+    if (view.emu) endEmulation(view);
     if (wc.getZoomFactor() !== 1) wc.setZoomFactor(1);
     return;
   }
@@ -1393,6 +1411,7 @@ const commands = {
   unsolo() { soloId = null; },
   watch() { state.watch = !state.watch; if (!state.watch) for (const id of Object.keys(watchInfo)) watchReset(id); },
   watchNotify() { state.watchNotify = !state.watchNotify; },
+  zoomFull() { state.zoomFull = !state.zoomFull; for (const [id, v] of views) applyZoom(site(id), v); },
   watchReload({ value }) { const n = Number(value); if ([0, 2, 5, 10].includes(n)) state.watchReload = n; },
   autoReconnect() {
     state.autoReconnect = !state.autoReconnect;

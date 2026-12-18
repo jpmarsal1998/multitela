@@ -209,6 +209,7 @@ function renderGroup(game, sites) {
 function renderSidebar() {
   $('sidebar').classList.toggle('closed', !state.sidebarOpen || !!state.soloId);
   $('rightClickFocus').checked = state.rightClickFocus;
+  $('zoomFull').checked = !!state.zoomFull;
   $('openAtLogin').checked = state.openAtLogin;
   if (document.activeElement !== $('fps')) $('fps').value = state.fps;
   $('fpsCustom').hidden = state.fps !== 'custom';
@@ -585,6 +586,7 @@ $('watch').addEventListener('change', () => cmd('watch'));
 $('watchNotify').addEventListener('change', () => cmd('watchNotify'));
 $('watchReload').addEventListener('change', (e) => cmd('watchReload', { value: e.target.value }));
 $('rightClickFocus').addEventListener('change', () => cmd('rightClickFocus'));
+$('zoomFull').addEventListener('change', () => cmd('zoomFull'));
 $('openAtLogin').addEventListener('change', () => cmd('openAtLogin'));
 $('fpsCustom').addEventListener('change', (e) => cmd('fps', { value: 'custom', custom: e.target.value }));
 $('fpsLock').addEventListener('change', () => cmd('fpsLock'));
