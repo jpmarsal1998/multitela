@@ -62,10 +62,14 @@ Vários jogos e contas lado a lado, cada conta com **login e cookies isolados**,
 ## Login automático e autoinicialização (✎ de cada conta)
 - **Login automático**: guarde usuário e senha da conta e marque "Entrar sozinho". Quando a tela de login
   do jogo aparecer (ao abrir, ao reconectar ou se a sessão cair), o app preenche e clica em Entrar.
-  - Só preenche no site do próprio jogo (ou no domínio de login informado em "Avançado").
-  - Depois de 3 tentativas seguidas sem sucesso ele pausa, para não bloquear a conta.
+  - Fica de olho o tempo todo: logo depois de carregar (ou de uma reconexão do assistente) confere a cada 2 s,
+    depois a cada 10 s, então também entra de novo se o jogo deslogar no meio.
+  - Procura na página e dentro de iframes, só no site do próprio jogo (ou no domínio de login de "Avançado").
+  - Login em duas etapas (e-mail → Continuar → senha) também funciona.
+  - Confere se deu certo (a tela de login some: "Login feito ✓"). 3 tentativas sem sucesso: pausa por 15 min,
+    para não bloquear a conta, e o status da conta mostra "🔑 Login automático pausado".
   - "Entrar agora" testa na hora. Em "Avançado" dá para indicar os campos se o site for diferente.
-  - A senha fica criptografada pelo Windows e nunca aparece na tela.
+  - A senha aparece no campo e fica guardada no PC.
   - Não funciona em login desenhado dentro do jogo (canvas) nem com captcha.
 - **Abrir sozinha quando o MultiTela iniciar**: desmarcado = a conta começa em espera.
 - Aba Tela: **Iniciar com o Windows** (e, se quiser, já escondido na bandeja).

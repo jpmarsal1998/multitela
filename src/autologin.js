@@ -1,20 +1,24 @@
 'use strict';
-// Login automático por conta: quando a página de login do jogo aparece, preenche
-// usuário e senha e clica em "Entrar". Só age no site da própria conta (ou no
-// domínio de login informado) e para depois de 3 tentativas seguidas, para não
-// bloquear a conta por senha errada.
+// Login automático por conta: quando a tela de login do jogo aparece (ao abrir, depois de
+// uma reconexão ou se o jogo deslogar no meio), preenche usuário e senha e clica em "Entrar".
+//  - Procura na página e nos iframes, mas só nos do site da conta (ou do domínio de login).
+//  - Login em duas etapas (usuário -> "Continuar" -> senha) também funciona.
+//  - Confere se deu certo (a tela de login sumiu). 3 tentativas sem sucesso em 15 min:
+//    pausa por 15 min, para não bloquear a conta por senha errada.
 
 const MAX_TRIES = 3;
-const TRY_WINDOW_MS = 5 * 60 * 1000;   // conta tentativas dentro de 5 minutos
-const WATCH_MS = 45 * 1000;            // após cada carregamento, procura o formulário por 45s
-const POLL_MS = 2000;
+const TRY_WINDOW_MS = 15 * 60 * 1000;
+const FAST_MS = 2000;        // logo depois de carregar: confere a cada 2s...
+const FAST_FOR_MS = 60000;   // ...por 1 minuto
+const SLOW_MS = 10000;       // depois: a cada 10s (jogo que desloga no meio)
+const CHECK_AFTER_MS = 10000; // confere se o login deu certo
 
 function hostOf(url) {
   try { return new URL(url).hostname.toLowerCase(); } catch (_) { return ''; }
 }
 function baseHost(h) { return h.replace(/^www\./, ''); }
 
-// A página atual pertence ao jogo desta conta?
+// A página (ou iframe) pertence ao jogo desta conta?
 function allowedHost(pageUrl, site) {
   const page = baseHost(hostOf(pageUrl));
   if (!page) return false;
@@ -25,21 +29,31 @@ function allowedHost(pageUrl, site) {
 }
 
 // Roda dentro da página. Recebe tudo por JSON; não usa nada do app.
+//  mode 'probe': só diz se há tela de login ('senha' | 'usuario' | '').
+//  mode 'fill' : preenche e envia ('enviado' | 'etapa-usuario' | 'sem-formulario' | 'ja-preenchido').
 const PAGE_SCRIPT = `(async (cfg) => {
   const vis = (el) => !!el && !el.disabled && !el.readOnly && el.getClientRects().length > 0 &&
-    getComputedStyle(el).visibility !== 'hidden';
-  const q = (s) => { if (!s) return null; try { return document.querySelector(s); } catch (_) { return null; } };
-  const pass = q(cfg.passSel) || [...document.querySelectorAll('input[type=password]')].find(vis);
-  if (!pass || !vis(pass)) return 'sem-formulario';
-  if (pass.value && pass.value.length) return 'ja-preenchido';
+    getComputedStyle(el).visibility !== 'hidden' && el.offsetWidth > 0;
+  const q = (s) => { if (!s) return null; try { const e = document.querySelector(s); return vis(e) ? e : null; } catch (_) { return null; } };
+  const pass = q(cfg.passSel) || [...document.querySelectorAll('input[type=password]')].find(vis) || null;
+  // Etapa só de usuário: bem restrito, para nunca digitar o usuário num campo do jogo
+  // (chat, nome de guilda...).
+  const looksUser = (i) => /^(username|email)$/i.test(i.getAttribute('autocomplete') || '') ||
+    (i.getAttribute('type') || '').toLowerCase() === 'email' ||
+    [i.name, i.id].some((v) => /^(user(name)?|login|e-?mail|usuario|usuário|identifier)$/i.test(v || ''));
+  const textInputs = (scope) => [...scope.querySelectorAll('input')].filter((i) =>
+    vis(i) && /^(text|email|tel|)$/i.test(i.getAttribute('type') || ''));
   let user = q(cfg.userSel);
-  if (!user) {
-    const scope = pass.form || document;
-    const inputs = [...scope.querySelectorAll('input')].filter((i) =>
-      vis(i) && /^(text|email|tel|)$/i.test(i.getAttribute('type') || ''));
+  if (!user && pass) {
+    const inputs = textInputs(pass.form || document);
     const before = inputs.filter((i) => i.compareDocumentPosition(pass) & Node.DOCUMENT_POSITION_FOLLOWING);
     user = before[before.length - 1] || inputs[0] || null;
   }
+  // Etapa só de usuário (sem campo de senha ainda).
+  const userStep = !pass && cfg.user ? (q(cfg.userSel) || textInputs(document).find(looksUser) || null) : null;
+  if (cfg.mode === 'probe') return pass ? 'senha' : (userStep && !userStep.value ? 'usuario' : '');
+  if (!pass && !userStep) return 'sem-formulario';
+  if (pass && pass.value) return 'ja-preenchido';
   // Preenche de um jeito que sites feitos em React/Vue também percebem.
   const setVal = (el, v) => {
     const desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
@@ -49,14 +63,24 @@ const PAGE_SCRIPT = `(async (cfg) => {
     el.dispatchEvent(new Event('change', { bubbles: true }));
     el.blur();
   };
-  if (user && cfg.user) setVal(user, cfg.user);
+  const clickables = (scope) => [...scope.querySelectorAll('button,input[type=submit],input[type=button],a,[role=button]')].filter(vis);
+  const label = (b) => (b.textContent || b.value || b.getAttribute('aria-label') || '').trim();
+  if (!pass) {
+    if (userStep.value) return 'ja-preenchido';
+    setVal(userStep, cfg.user);
+    await new Promise((r) => setTimeout(r, 400));
+    const scope = userStep.form || document;
+    const next = q(cfg.submitSel) || clickables(scope).find((b) => /continuar|pr[oó]ximo|avan[cç]ar|next|seguinte|entrar|login|sign in/i.test(label(b)));
+    if (next) next.click(); else userStep.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, bubbles: true }));
+    return 'etapa-usuario';
+  }
+  if (user && cfg.user && !user.value) setVal(user, cfg.user);
   setVal(pass, cfg.pass);
   await new Promise((r) => setTimeout(r, 400));
   let btn = q(cfg.submitSel);
   const form = pass.form;
-  if (!btn && form) btn = form.querySelector('button[type=submit],input[type=submit]') || [...form.querySelectorAll('button')].find(vis);
-  if (!btn) btn = [...document.querySelectorAll('button,input[type=submit],input[type=button],a,[role=button]')]
-    .find((b) => vis(b) && /entrar|login|log in|logar|sign in|acessar|conectar|jogar/i.test((b.textContent || b.value || '').trim()));
+  if (!btn && form) btn = form.querySelector('button[type=submit],input[type=submit]') || clickables(form)[0];
+  if (!btn) btn = clickables(document).find((b) => /entrar|login|log in|logar|sign in|acessar|conectar|jogar/i.test(label(b)));
   if (btn) btn.click();
   else if (form) (form.requestSubmit ? form.requestSubmit() : form.submit());
   else pass.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, bubbles: true }));
@@ -70,29 +94,72 @@ const PAGE_SCRIPT = `(async (cfg) => {
  */
 function attach(wc, getSite, onStatus) {
   let tries = [];
-  let watchUntil = 0;
+  let pausedUntil = 0;
+  let fastUntil = 0;
   let timer = null;
   let busy = false;
-  let blocked = false;
+  let checkTimer = null;
+
+  // Frames do site da conta onde há tela de login. O principal primeiro.
+  function frames(s) {
+    let list = [];
+    try { list = wc.mainFrame.framesInSubtree; } catch (_) { return []; }
+    return list.filter((f) => { try { return !f.isDestroyed?.() && allowedHost(f.url, s); } catch (_) { return false; } });
+  }
+  const run = (frame, cfg) => frame.executeJavaScript(`${PAGE_SCRIPT}(${JSON.stringify(cfg)})`, true);
+  function cfgOf(s, mode) {
+    const L = s.login;
+    return { mode, user: L.user, pass: L.pass, userSel: L.userSel, passSel: L.passSel, submitSel: L.submitSel };
+  }
+  // Ainda tem tela de login em algum frame?
+  async function loginVisible(s) {
+    for (const f of frames(s)) {
+      try { if (await run(f, cfgOf(s, 'probe'))) return true; } catch (_) { /* frame trocou */ }
+    }
+    return false;
+  }
 
   async function attempt(manual) {
     const s = getSite();
-    if (!s || wc.isDestroyed() || busy) return;
+    if (!s || wc.isDestroyed() || busy || wc.isLoadingMainFrame()) return;
     const L = s.login;
     if (!L.pass || (!L.auto && !manual)) return;
-    if (!allowedHost(wc.getURL(), s)) { if (manual) onStatus('Login: esta página não é do jogo da conta'); return; }
+    const list = frames(s);
+    if (!list.length) { if (manual) onStatus('Login: esta página não é do jogo da conta'); return; }
     const now = Date.now();
     tries = tries.filter((t) => now - t < TRY_WINDOW_MS);
-    if (!manual && (blocked || tries.length >= MAX_TRIES)) {
-      if (!blocked) { blocked = true; onStatus('Login automático pausado: 3 tentativas sem sucesso. Confira usuário e senha.'); }
-      return;
-    }
+    if (!manual && now < pausedUntil) return;
     busy = true;
     try {
-      const cfg = { user: L.user, pass: L.pass, userSel: L.userSel, passSel: L.passSel, submitSel: L.submitSel };
-      const r = await wc.executeJavaScript(`${PAGE_SCRIPT}(${JSON.stringify(cfg)})`, true);
-      if (r === 'enviado') { tries.push(now); onStatus('Login enviado automaticamente'); }
-      else if (manual) onStatus(r === 'sem-formulario' ? 'Login: não achei o formulário nesta página' : 'Login: campos já preenchidos');
+      for (const f of list) {
+        let probe = '';
+        try { probe = await run(f, cfgOf(s, 'probe')); } catch (_) { continue; }
+        if (!probe) continue;
+        if (!manual && tries.length >= MAX_TRIES) {
+          pausedUntil = now + TRY_WINDOW_MS;
+          onStatus('Login automático pausado por 15 min: 3 tentativas sem sucesso. Confira usuário e senha.');
+          return;
+        }
+        const r = await run(f, cfgOf(s, 'fill'));
+        if (r === 'etapa-usuario') { onStatus('Login: usuário enviado, esperando a senha…'); fastUntil = Date.now() + FAST_FOR_MS; return; }
+        if (r !== 'enviado') { if (manual) onStatus('Login: campos já preenchidos'); return; }
+        tries.push(now);
+        onStatus(`Login enviado automaticamente (tentativa ${tries.length})`);
+        // Deu certo? A tela de login tem que sumir.
+        clearTimeout(checkTimer);
+        checkTimer = setTimeout(async () => {
+          const cur = getSite();
+          if (!cur || wc.isDestroyed()) return;
+          if (!(await loginVisible(cur))) { tries = []; onStatus('Login feito ✓'); }
+          else if (tries.length >= MAX_TRIES) {
+            pausedUntil = Date.now() + TRY_WINDOW_MS;
+            onStatus('Login automático pausado por 15 min: 3 tentativas sem sucesso. Confira usuário e senha.');
+          } else onStatus(`Login não passou (tentativa ${tries.length} de ${MAX_TRIES})`);
+        }, CHECK_AFTER_MS);
+        fastUntil = Date.now() + FAST_FOR_MS;
+        return;
+      }
+      if (manual) onStatus('Login: não achei o formulário nesta página');
     } catch (_) {
       /* página trocou no meio */
     } finally {
@@ -100,24 +167,29 @@ function attach(wc, getSite, onStatus) {
     }
   }
 
-  function watch() {
-    clearInterval(timer);
-    watchUntil = Date.now() + WATCH_MS;
-    timer = setInterval(() => {
-      if (wc.isDestroyed() || Date.now() > watchUntil) { clearInterval(timer); return; }
-      attempt(false);
-    }, POLL_MS);
-    attempt(false);
+  // Confere sempre: rápido logo depois de carregar, devagar depois (o jogo pode deslogar).
+  function loop() {
+    clearTimeout(timer);
+    if (wc.isDestroyed()) return;
+    attempt(false).finally(() => {
+      if (wc.isDestroyed()) return;
+      timer = setTimeout(loop, Date.now() < fastUntil ? FAST_MS : SLOW_MS);
+    });
   }
+  function kick() { fastUntil = Date.now() + FAST_FOR_MS; loop(); }
 
-  wc.on('did-finish-load', watch);
-  wc.on('did-navigate-in-page', (_e, _url, isMain) => { if (isMain) watch(); });
-  wc.on('destroyed', () => clearInterval(timer));
+  wc.on('did-finish-load', kick);
+  wc.on('did-frame-finish-load', (_e, isMain) => { if (!isMain) kick(); });
+  wc.on('did-navigate-in-page', (_e, _url, isMain) => { if (isMain) kick(); });
+  wc.on('destroyed', () => { clearTimeout(timer); clearTimeout(checkTimer); });
 
   return {
-    // Usuário mudou a senha ou clicou "Entrar agora": zera o bloqueio.
-    reset() { tries = []; blocked = false; },
-    now() { tries = []; blocked = false; return attempt(true); }
+    // Usuário mudou a senha: zera as tentativas e a pausa.
+    reset() { tries = []; pausedUntil = 0; kick(); },
+    // Botão "Entrar agora".
+    now() { tries = []; pausedUntil = 0; return attempt(true); },
+    // Reconexão/assistente recarregou a conta: procura a tela de login de novo.
+    kick
   };
 }
 

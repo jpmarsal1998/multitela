@@ -171,7 +171,7 @@ function cleanLogin(l) {
   return {
     auto: !!l.auto,                     // entrar sozinho quando aparecer a tela de login
     user: String(l.user || '').slice(0, 200),
-    pass: String(l.pass || ''),         // criptografada (encrypt)
+    pass: String(l.pass || ''),         // codificada (proxySecret)
     host: sel(l.host),                  // domínio da página de login, se for outro
     userSel: sel(l.userSel), passSel: sel(l.passSel), submitSel: sel(l.submitSel)
   };
@@ -956,7 +956,7 @@ function publicState() {
       ...s,
       // App pessoal: a senha do proxy aparece preenchida no editor (no disco continua criptografada).
       proxy: { ...s.proxy, pass: decrypt(s.proxy.pass), hasPass: !!s.proxy.pass },
-      login: { ...s.login, pass: '', hasPass: !!s.login.pass },
+      login: { ...s.login, pass: decrypt(s.login.pass), hasPass: !!s.login.pass },
       ip: lastIp[s.id] || '', reconnect: reconnect[s.id]?.label || '', watch: watchLabel(s.id), loginStatus: loginStatus[s.id] || ''
     })),
     soloId,
@@ -1184,7 +1184,8 @@ const commands = {
     const s = site(id); if (!s) return;
     if (autoStart != null) s.autoStart = !!autoStart;
     if (login) {
-      const pass = login.pass ? encrypt(String(login.pass)) : (login.clearPass ? '' : s.login.pass);
+      // O campo vem preenchido com a senha salva: igual = mantém; vazio = apaga.
+      const pass = login.clearPass ? '' : (login.pass === decrypt(s.login.pass) ? s.login.pass : proxySecret(login.pass));
       s.login = cleanLogin({ ...login, pass });
       delete loginStatus[s.id];
       views.get(s.id)?.autologin?.reset();
@@ -1410,9 +1411,11 @@ app.whenReady().then(async () => {
   // Senhas de proxy antigas (criptografia do Windows) passam para o formato simples.
   let migrated = false;
   for (const x of state.sites) {
-    if (x.proxy.pass && x.proxy.pass.startsWith('enc:')) {
-      const plain = decrypt(x.proxy.pass);
-      if (plain) { x.proxy.pass = proxySecret(plain); migrated = true; }
+    for (const o of [x.proxy, x.login]) {
+      if (o.pass && o.pass.startsWith('enc:')) {
+        const plain = decrypt(o.pass);
+        if (plain) { o.pass = proxySecret(plain); migrated = true; }
+      }
     }
   }
   if (migrated) save();

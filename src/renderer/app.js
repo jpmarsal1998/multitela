@@ -16,6 +16,9 @@ function status(s) {
   if (!s.running) return { text: 'Em espera', cls: 'off' };
   if (s.reconnect) return { text: s.reconnect, cls: 'warn' };
   if (s.watch) return { text: s.watch, cls: 'warn' };
+  if (/pausado|não passou|proxy vazia/i.test(s.loginStatus || '')) {
+    return { text: /proxy/i.test(s.loginStatus) ? '🔑 Senha do proxy vazia' : /pausado/i.test(s.loginStatus) ? '🔑 Login automático pausado' : '🔑 Login não passou', cls: 'warn' };
+  }
   if (s.minimized) return { text: 'Minimizado', cls: 'min' };
   if (!s.active) return { text: 'Oculto', cls: 'off' };
   if (state.crashed.includes(s.id)) return { text: 'Travou', cls: 'off' };
@@ -133,8 +136,8 @@ function fillForm(li, s) {
   siteFpsHint(li, s.fps, s.fpsCustom);
   li.querySelector('.lAuto').checked = s.login.auto;
   li.querySelector('.lUser').value = s.login.user;
-  li.querySelector('.lPass').value = '';
-  li.querySelector('.lPass').placeholder = s.login.hasPass ? 'Senha salva (vazio = manter)' : 'Senha';
+  li.querySelector('.lPass').value = s.login.pass || '';
+  li.querySelector('.lPass').placeholder = 'Senha';
   li.querySelector('.lHost').value = s.login.host;
   li.querySelector('.lUserSel').value = s.login.userSel;
   li.querySelector('.lPassSel').value = s.login.passSel;
@@ -312,7 +315,7 @@ function renderEditor() {
   ed.querySelector('.edtitle').textContent = `${s.game} · ${s.name}`;
   ed.querySelector('.showBtn').textContent = s.active ? '👁 Tirar da tela' : '👁 Pôr na tela';
   ed.querySelector('.edip').textContent = s.ip || '';
-  ed.querySelector('.lStatus').textContent = s.loginStatus || (s.login.hasPass ? 'Senha salva (criptografada).' : '');
+  ed.querySelector('.lStatus').textContent = s.loginStatus || (s.login.hasPass ? (s.login.auto ? 'Senha salva. Entra sozinho quando a tela de login aparecer.' : 'Senha salva.') : '');
 }
 $('editor').querySelector('.pType').addEventListener('change', () => updateProxyFields($('editor')));
 
@@ -496,6 +499,7 @@ async function runAction(act, id, li) {
       if (confirm(`Apagar a senha salva de "${s.name}"?`)) {
         return cmd('edit', { id, login: { ...s.login, pass: '', clearPass: true, auto: false } }).then(() => {
           li.querySelector('.lAuto').checked = false;
+          li.querySelector('.lPass').value = '';
           li.querySelector('.lPass').placeholder = 'Senha';
         });
       }
