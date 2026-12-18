@@ -95,7 +95,7 @@ Opcional: "Recarregar parado" após 2, 5 ou 10 min. As recuperações automátic
 
 ## Proxy (IP diferente por conta)
 Em ✎ → Proxy: HTTP/HTTPS (com usuário e senha) ou SOCKS5 (sem senha).
-O botão **Testar IP** mostra o IP que aquela conta está usando. A senha aparece no campo e fica guardada criptografada no PC.
+O botão **Testar IP** mostra o IP que aquela conta está usando. A senha aparece no campo e fica guardada no PC. Ao abrir, cada conta com proxy faz uma conexão de teste antes de carregar o jogo.
 Dá para colar a linha inteira do Webshare (`ip:porta:usuário:senha`) no campo Servidor.
 
 ## Taxa de quadros (aba Tela)

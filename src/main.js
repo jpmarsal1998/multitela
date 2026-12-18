@@ -108,6 +108,9 @@ function encrypt(text) {
   if (safeStorage.isEncryptionAvailable()) return 'enc:' + safeStorage.encryptString(text).toString('base64');
   return 'b64:' + Buffer.from(text).toString('base64');
 }
+// Senha do proxy: guardada só codificada (o app é pessoal). A criptografia do Windows às
+// vezes não conseguia ler a senha ao abrir o app, e aí o proxy recusava a conta (tela preta).
+function proxySecret(text) { return text ? 'b64:' + Buffer.from(String(text)).toString('base64') : ''; }
 function decrypt(text) {
   if (!text) return '';
   try {
@@ -656,7 +659,16 @@ function createView(s) {
   });
   views.set(s.id, view);
   if (s.proxy.type !== 'none') wc.setWebRTCIPHandlingPolicy('disable_non_proxied_udp'); // não vazar o IP real
-  applyProxy(s).catch(() => {}).finally(() => {
+  applyProxy(s).catch(() => {}).then(async () => {
+    // Com proxy: antes de abrir o jogo, faz uma conexão de teste pelo proxy (igual ao botão
+    // "Testar IP"). Assim o usuário/senha já ficam aceitos e o jogo não começa travado.
+    if (s.proxy.type !== 'none' && !wc.isDestroyed()) {
+      const r = await testIp(s).catch(() => ({ error: 'falhou' }));
+      lastIp[s.id] = r.ip ? 'IP: ' + r.ip : 'Falhou: ' + r.error;
+      if (!r.ip && s.proxy.user && !decrypt(s.proxy.pass)) loginStatus[s.id] = 'Senha do proxy vazia: digite de novo em ✎';
+      sendState();
+    }
+  }).finally(() => {
     if (!wc.isDestroyed() && s.url) wc.loadURL(s.url).catch(() => {});
   });
 }
@@ -1188,7 +1200,7 @@ const commands = {
       const old = JSON.stringify(s.proxy);
       // O campo vem preenchido com a senha salva: igual = mantém; vazio = apaga.
       const same = proxy.pass === decrypt(s.proxy.pass);
-      const p = cleanProxy({ ...proxy, pass: same ? s.proxy.pass : (proxy.pass ? encrypt(String(proxy.pass)) : '') });
+      const p = cleanProxy({ ...proxy, pass: same ? s.proxy.pass : proxySecret(proxy.pass) });
       if (p.type === 'none') { p.host = ''; p.port = 0; p.user = ''; p.pass = ''; }
       s.proxy = p;
       if (JSON.stringify(p) !== old) {
@@ -1395,6 +1407,15 @@ Menu.setApplicationMenu(null);
 if (process.platform === 'win32') app.setAppUserModelId(EDITION ? 'local.multitela.' + String(EDITION.id).replace(/[^\w-]/g, '') : 'local.multitela.app');
 app.whenReady().then(async () => {
   state = loadState();
+  // Senhas de proxy antigas (criptografia do Windows) passam para o formato simples.
+  let migrated = false;
+  for (const x of state.sites) {
+    if (x.proxy.pass && x.proxy.pass.startsWith('enc:')) {
+      const plain = decrypt(x.proxy.pass);
+      if (plain) { x.proxy.pass = proxySecret(plain); migrated = true; }
+    }
+  }
+  if (migrated) save();
   // Taxa do monitor principal até a janela abrir (depois: a do monitor onde ela está).
   const { screen } = require('electron');
   const hz = Math.round(screen.getPrimaryDisplay().displayFrequency || 0);
