@@ -32,6 +32,9 @@
     <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3 2 20h20zM12 10v4M12 17h0"/></symbol>
     <symbol id="i-tray" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M4 20h16"/></symbol>
     <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></symbol>
+    <symbol id="i-minimize" viewBox="0 0 24 24"><path d="M6 18h12"/></symbol>
+    <symbol id="i-restore" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></symbol>
+    <symbol id="i-activity" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></symbol>
     <symbol id="i-scale" viewBox="0 0 24 24"><path d="M12 3v18M5 8h14M5 8l-3 7a4 4 0 0 0 6 0zM19 8l-3 7a4 4 0 0 0 6 0z"/></symbol>
   </svg>
 
@@ -290,6 +293,7 @@
 
         <details id="diag">
           <summary>Diagnóstico de desempenho</summary>
+          <button id="perfWinBtn" class="wide"><svg><use href="#i-activity"/></svg>Abrir em janela por cima do jogo</button>
           <div id="diagBody" class="diagBody">Medindo…</div>
           <label class="check" title="Usa a placa de vídeo mesmo que o Chrome tenha ela na lista de bloqueio. Precisa reiniciar.">
             <input type="checkbox" id="forceGpu"> Forçar placa de vídeo</label>
@@ -331,7 +335,7 @@
     </select></label>
     <button id="hiddenLight" class="tchip" title="Jogos escondidos ou minimizados rodam em modo leve (5 FPS)"><svg><use href="#i-leaf"/></svg>Leve nos escondidos</button>
     <span class="grow"></span>
-    <span id="stats" class="stats"></span>
+    <button id="perfBtn" class="tchip stats" title="Abrir a janela de desempenho (fica por cima do jogo)"><svg><use href="#i-activity"/></svg><span id="stats"></span></button>
     <button id="openAllTop" class="tchip"><svg><use href="#i-play"/></svg><span>Abrir todas</span></button>
   </header>
 
@@ -367,6 +371,7 @@
         <span class="sub"></span>
       </span>
       <span class="acts">
+        <button data-act="minimize" class="iconBtn mn" title="Minimizar (continua rodando)"><svg><use href="#i-minimize"/></svg></button>
         <button data-act="standby" class="iconBtn pp" title="Abrir / colocar em espera"><svg><use href="#i-pause"/></svg></button>
         <button data-act="menu" class="iconBtn" title="Mais ações"><svg><use href="#i-more"/></svg></button>
       </span>
@@ -389,6 +394,8 @@
         <button data-act="fit" class="iconBtn fit" title="Ajuste automático: zoom para caber no painel"><svg><use href="#i-fit"/></svg></button>
         <button data-act="reload" class="iconBtn" title="Recarregar"><svg><use href="#i-reload"/></svg></button>
         <button data-act="solo" class="iconBtn solo" title="Ampliar (Esc volta)"><svg><use href="#i-expand"/></svg></button>
+        <button data-act="minimize" class="iconBtn" title="Minimizar (continua rodando)"><svg><use href="#i-minimize"/></svg></button>
+        <button data-act="standby" class="iconBtn" title="Colocar em espera (libera a memória)"><svg><use href="#i-pause"/></svg></button>
         <button data-act="menu" class="iconBtn" title="Mais ações"><svg><use href="#i-more"/></svg></button>
       </span>
     </div>

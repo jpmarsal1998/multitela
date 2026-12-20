@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:">
+  <title>Desempenho</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="diag.css">
+</head>
+<body class="diagPage">
+  <div class="kpis">
+    <div class="kpi" id="kFps"><span>FPS médio</span><b>—</b><i></i></div>
+    <div class="kpi" id="kCpu"><span>Processador</span><b>—</b><i></i></div>
+    <div class="kpi" id="kGpu"><span>Processo de vídeo</span><b>—</b><i></i></div>
+    <div class="kpi" id="kRam"><span>Memória</span><b>—</b><i></i></div>
+  </div>
+  <p id="verdict" class="verdict"></p>
+  <h3>Detalhes</h3>
+  <div id="rows" class="rows"></div>
+  <h3>Contas abertas</h3>
+  <table id="accts"><thead><tr><th>Conta</th><th>FPS</th><th>RAM</th></tr></thead><tbody></tbody></table>
+  <p class="hint foot">Atualiza a cada 3 s. Esta janela fica por cima do jogo; feche no X quando não precisar.</p>
+  <script src="diag.js"></script>
+</body>
+</html>

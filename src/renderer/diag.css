@@ -1,0 +1,20 @@
+.diagPage { padding: 12px; overflow-y: auto; user-select: text; }
+.kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 11px; padding: 9px 11px; display: flex; flex-direction: column; gap: 2px; position: relative; overflow: hidden; }
+.kpi span { color: var(--mute); font-size: 11px; font-weight: 600; }
+.kpi b { font-size: 22px; font-weight: 700; }
+.kpi i { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--ok); width: 0; transition: width .4s; }
+.kpi.warn b { color: var(--warn); } .kpi.warn i { background: var(--warn); }
+.kpi.bad b { color: var(--bad); } .kpi.bad i { background: var(--bad); }
+.verdict { margin: 10px 0 2px; padding: 9px 11px; border-radius: 10px; background: #173322; color: #8fd6a6; font-size: 12.5px; line-height: 1.4; }
+.verdict.warn { background: #3a2c10; color: var(--warn); }
+.diagPage h3 { margin: 14px 0 6px; }
+.rows { display: flex; flex-direction: column; gap: 5px; }
+.rows .drow b { text-align: right; font-weight: 600; }
+#accts { width: 100%; border-collapse: collapse; font-size: 12px; }
+#accts th { text-align: left; color: var(--mute); font-weight: 600; font-size: 11px; padding: 3px 4px; }
+#accts td { padding: 4px; border-top: 1px solid var(--line); }
+#accts td:nth-child(n+2), #accts th:nth-child(n+2) { text-align: right; }
+#accts td.low { color: var(--warn); }
+#accts td small { color: var(--mute); }
+.foot { margin-top: 12px; font-size: 11px; }

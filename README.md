@@ -18,6 +18,9 @@ Vários jogos e contas lado a lado, cada conta com **login e cookies isolados**,
 - **Barra de baixo:** contas abertas, proxies, avisos (clique para ver), último aviso e versão.
 - **Editor da conta:** abas Geral, Login, Proxy e Avançado. Enter salva.
 - **Configurações:** perfis de um clique (Máximo, Equilibrado, Economia) e as opções por seção.
+- **Minimizar:** botão ao lado do ⏸ na lista e na faixa de cada painel. A conta continua rodando (em modo leve, se "Leve nos escondidos" estiver ligado).
+- **Janela de desempenho:** clique em CPU/RAM/FPS na barra de cima (ou Ctrl+K → "desempenho"). Abre uma janelinha que fica por cima do jogo com FPS médio, processador, processo de vídeo, memória, o gargalo do momento em uma frase e o FPS/RAM de cada conta. Ela lembra onde você deixou.
+- **Abertura mais leve:** ao iniciar (ou "Abrir todas"), as contas começam a carregar uma de cada vez, a cada ~1 s, em vez de todas juntas.
 - **Atalhos:** Alt+1 a 9 amplia o painel, Ctrl+Tab troca de jogo, Ctrl+K busca, Esc volta. Funcionam com o jogo em foco.
 
 ## Contas por jogo (barra lateral)

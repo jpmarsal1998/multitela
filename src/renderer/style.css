@@ -5,6 +5,7 @@
 }
 body.closed { --left: var(--rail); }
 * { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
 html, body { height: 100%; overflow: hidden; }
 body { background: var(--bg); color: var(--text); font: 13px/1.35 "Segoe UI", Inter, system-ui, sans-serif; user-select: none; }
 .sprite { display: none; }
@@ -169,7 +170,10 @@ h3 { font-size: 11px; color: var(--mute); text-transform: uppercase; letter-spac
 .tsel select:disabled { opacity: .45; }
 .tchip { background: var(--panel); border-color: var(--line); color: #c9cfdb; padding: 6px 10px; font-weight: 600; flex: none; }
 .tchip.on { border-color: var(--acc); color: #fff; background: #221c3d; }
-.stats { color: var(--mute); font-size: 12px; display: flex; gap: 14px; }
+.stats { color: var(--mute); font-size: 12px; display: flex; gap: 14px; align-items: center; }
+#stats { display: flex; gap: 12px; }
+#perfBtn { font-weight: 500; }
+#perfBtn.on { border-color: var(--acc); color: var(--text); }
 .stats b { color: var(--text); font-weight: 600; }
 @media (max-width: 1250px) { #hiddenLight { display: none; } }
 @media (max-width: 1100px) { .layoutSeg button { font-size: 0; gap: 0; } #topTitle { max-width: 120px; } }
@@ -211,8 +215,8 @@ h3 { font-size: 11px; color: var(--mute); text-transform: uppercase; letter-spac
 .pbar .iconBtn { width: 24px; height: 24px; }
 .pbar .iconBtn svg { width: 14px; height: 14px; }
 .pbar .zoom { font-size: 11px; color: #cfd5e2; min-width: 34px; text-align: center; }
-.pbar.narrow .zoom, .pbar.narrow [data-act=zoomOut], .pbar.narrow [data-act=zoomIn], .pbar.narrow .mute { display: none; }
-.pbar.tiny .meta, .pbar.tiny .fit, .pbar.tiny .tools [data-act=reload], .pbar.tiny .warnTxt { display: none; }
+.pbar.narrow .zoom, .pbar.narrow [data-act=zoomOut], .pbar.narrow [data-act=zoomIn], .pbar.narrow .mute, .pbar.narrow .fit { display: none; }
+.pbar.tiny .meta, .pbar.tiny .tools [data-act=reload], .pbar.tiny .tools [data-act=standby], .pbar.tiny .warnTxt { display: none; }
 .pbody { position: absolute; display: grid; place-items: center; background: var(--panel); border-radius: 0 0 9px 9px; }
 .standbyCard { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .standbyCard .big { width: 46px; height: 46px; border-radius: 14px; background: var(--panel3); color: var(--mute); display: grid; place-items: center; }

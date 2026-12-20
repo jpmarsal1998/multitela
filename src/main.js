@@ -219,6 +219,7 @@ function loadState() {
     watchNotify: data.watchNotify !== false,   // ...com notificação do Windows
     // Zoom do jogo inteiro (desenho incluído) é opcional: pesa na placa de vídeo com zoom < 100%.
     zoomFull: data.zoomFull === true,
+    diagBounds: data.diagBounds && [data.diagBounds.x, data.diagBounds.y, data.diagBounds.width, data.diagBounds.height].every(Number.isFinite) ? data.diagBounds : null,
     watchReload: [0, 2, 5, 10].includes(Number(data.watchReload)) ? Number(data.watchReload) : 0, // recarregar após N min (0 = só avisar)
     rightClickFocus: data.rightClickFocus !== false, // botão direito = destacar a tela
     openAtLogin: !!data.openAtLogin,   // iniciar junto com o Windows
@@ -809,8 +810,19 @@ function createView(s) {
       sendState();
     }
   }).finally(() => {
-    if (!wc.isDestroyed() && s.url) wc.loadURL(s.url).catch(() => {});
+    if (!wc.isDestroyed() && s.url) staggeredLoad(wc, s.url);
   });
+}
+
+// Várias contas abrindo juntas (ao iniciar, "Abrir todas"): cada jogo começa a carregar
+// ~0,9 s depois do anterior. Todos carregando ao mesmo tempo travavam o PC no começo.
+// Uma conta sozinha abre na hora.
+let loadSlot = 0;
+function staggeredLoad(wc, url) {
+  const now = Date.now();
+  const at = Math.max(now, loadSlot);
+  loadSlot = at + 900;
+  setTimeout(() => { if (!wc.isDestroyed()) wc.loadURL(url).catch(() => {}); }, at - now);
 }
 
 function detach(view) {
@@ -1102,6 +1114,7 @@ function publicState() {
       ip: lastIp[s.id] || '', reconnect: reconnect[s.id]?.label || '', watch: watchLabel(s.id), loginStatus: loginStatus[s.id] || ''
     })),
     soloId,
+    diagOpen: !!(diagWin && !diagWin.isDestroyed()),
     edition: EDITION ? APP_TITLE : '',
     auth: auth.state(),
     uncapped: UNCAPPED,
@@ -1112,7 +1125,38 @@ function publicState() {
     crashed: [...views].filter(([, v]) => v.webContents.isCrashed()).map(([id]) => id)
   };
 }
-function sendState() { if (win) win.webContents.send('state', publicState()); }
+function sendState() {
+  if (!win) return;
+  const st = publicState();
+  win.webContents.send('state', st);
+  if (diagWin && !diagWin.isDestroyed()) diagWin.webContents.send('state', st);
+}
+
+// Janela "Desempenho": pequena, fica por cima do jogo para acompanhar FPS, CPU e memória.
+let diagWin = null;
+function toggleDiagWindow() {
+  if (diagWin && !diagWin.isDestroyed()) { diagWin.close(); return; }
+  const b = win.getBounds();
+  // Posição salva só vale se ainda cair dentro de algum monitor.
+  const { screen } = require('electron');
+  const inside = (r) => r && screen.getAllDisplays().some((d) => { const w = d.workArea; return r.x + 40 > w.x && r.x < w.x + w.width - 40 && r.y >= w.y - 10 && r.y < w.y + w.height - 40; });
+  const saved = inside(state.diagBounds) ? state.diagBounds : null;
+  diagWin = new BrowserWindow({
+    width: 340, height: 520, minWidth: 260, minHeight: 200,
+    x: saved ? saved.x : b.x + b.width - 360, y: saved ? saved.y : b.y + 70,
+    ...(saved ? { width: saved.width, height: saved.height } : {}),
+    parent: win, alwaysOnTop: true, title: 'Desempenho', icon: ICON, autoHideMenuBar: true,
+    backgroundColor: '#0d0f14', minimizable: false, maximizable: false, fullscreenable: false,
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }
+  });
+  diagWin.loadFile(path.join(__dirname, 'renderer', 'diag.html'));
+  diagWin.webContents.once('did-finish-load', () => sendState());
+  const keep = () => { if (diagWin && !diagWin.isDestroyed()) { state.diagBounds = diagWin.getBounds(); save(); } };
+  diagWin.on('moved', keep);
+  diagWin.on('resized', keep);
+  diagWin.on('closed', () => { diagWin = null; sendState(); });
+  sendState();
+}
 
 // ---------- Janela principal e bandeja ----------
 const ICON = path.join(__dirname, 'assets', 'icon.png');
@@ -1266,7 +1310,9 @@ setInterval(() => {
     tabMax: Math.round(Math.max(0, ...tabs)), tabsCpu: Math.round(tabs.reduce((a, b) => a + b, 0)),
     cores: require('os').cpus().length, seen: [...seenIds], monitorHz: state.monitorHz, gpuCrashes
   };
-  win.webContents.send('memory', { perSite, total, cpu, panels: views.size, fps: fpsSite, diag });
+  const payload = { perSite, total, cpu, panels: views.size, fps: fpsSite, diag };
+  win.webContents.send('memory', payload);
+  if (diagWin && !diagWin.isDestroyed()) diagWin.webContents.send('memory', payload);
 }, 3000);
 
 // ---------- Comandos vindos da interface ----------
@@ -1359,6 +1405,7 @@ const commands = {
   toggle({ id }) { const s = site(id); if (s) { s.active = !s.active; if (s.active) { s.minimized = false; showGameOf(s); } } },
   standby({ id }) { const s = site(id); if (s) s.running = !s.running; },
   open({ id }) { const s = site(id); if (s) { s.running = true; s.active = true; s.minimized = false; showGameOf(s); } },
+  diagWindow() { toggleDiagWindow(); },
   minimize({ id }) { const s = site(id); if (s) s.minimized = !s.minimized; },
   reload({ id }) { clearReconnect(String(id)); const s = site(id); const v = views.get(String(id)); if (v && s) v.webContents.isCrashed() ? v.webContents.loadURL(s.url).catch(() => {}) : v.webContents.reload(); },
   home({ id }) { const s = site(id); const v = views.get(String(id)); if (s && v) v.webContents.loadURL(s.url).catch(() => {}); },

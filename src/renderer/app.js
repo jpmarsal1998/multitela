@@ -179,6 +179,10 @@ function renderItem(s) {
     kids.push(el('em', 'pill ip', ip ? 'IP ' + ip[1].replace(/\.\d+\.\d+$/, '.x') : 'proxy'));
   }
   sub.replaceChildren(...kids);
+  const mn = li.querySelector('.mn');
+  setIcon(mn, s.minimized ? 'restore' : 'minimize');
+  mn.title = s.minimized ? 'Voltar para a tela' : 'Minimizar (continua rodando)';
+  mn.hidden = !s.running;
   const pp = li.querySelector('.pp');
   setIcon(pp, s.running ? 'pause' : 'play');
   pp.title = s.running ? 'Colocar em espera (libera a memória)' : 'Abrir o jogo';
@@ -262,7 +266,8 @@ function renderHead() {
 // ---------- Busca e comandos (Ctrl+K) ----------
 const COMMANDS = [
   { label: 'Adicionar conta', run: () => showPage('add'), keys: 'nova adicionar conta jogo' },
-  { label: 'Configurações', run: () => showPage('settings'), keys: 'config opcoes fps desempenho' },
+  { label: 'Configurações', run: () => showPage('settings'), keys: 'config opcoes fps' },
+  { label: 'Janela de desempenho (FPS, CPU, memória)', run: () => cmd('diagWindow'), keys: 'desempenho diagnostico fps cpu lag monitor' },
   { label: 'Avisos do assistente', run: () => showPage('alerts'), keys: 'avisos notificacoes assistente' },
   { label: 'Layout: Grade', run: () => cmd('layout', { value: 'grade' }), keys: 'layout grade' },
   { label: 'Layout: Destaque', run: () => cmd('layout', { value: 'destaque' }), keys: 'layout destaque' },
@@ -511,6 +516,7 @@ function renderTop() {
   $('columns').disabled = mode !== 'grade';
   $('aspect').value = state.aspect;
   $('hiddenLight').classList.toggle('on', state.hiddenFps === 'leve');
+  $('perfBtn').classList.toggle('on', !!state.diagOpen);
   const vs = visibleSites();
   const sleeping = vs.some((s) => s.active && !s.running);
   $('openAllTop').querySelector('span').textContent = sleeping ? 'Abrir todas' : 'Todas em espera';
@@ -528,6 +534,8 @@ function renderStats() {
 $('layoutSeg').addEventListener('click', (e) => { const b = e.target.closest('button[data-layout]'); if (b) cmd('layout', { value: b.dataset.layout }); });
 $('columns').addEventListener('change', (e) => cmd('columns', { value: e.target.value }));
 $('aspect').addEventListener('change', (e) => cmd('aspect', { value: e.target.value }));
+$('perfBtn').addEventListener('click', () => cmd('diagWindow'));
+$('perfWinBtn').addEventListener('click', () => cmd('diagWindow'));
 $('hiddenLight').addEventListener('click', () => cmd('hiddenFps', { value: state.hiddenFps === 'leve' ? '30' : 'leve' }));
 $('openAllTop').addEventListener('click', async () => {
   const vs = visibleSites().filter((s) => s.active);
@@ -646,7 +654,13 @@ function place(e, r) {
   e.style.width = r.w + 'px';
   if (r.h != null) e.style.height = r.h + 'px';
 }
+let panesSig = '';
 function renderPanes() {
+  // Só redesenha as faixas quando algo mudou (redesenhar à toa custa para a placa de vídeo).
+  const sig = JSON.stringify([panes, selectedId, state.soloId, state.featuredId, state.crashed, games().length, currentGame(),
+    panes.panes.map((p) => { const s = siteById(p.id); return s && [s.name, s.game, s.muted, s.zoom, s.autoFit, s.light, s.running, s.minimized, warnOf(s), memory.fps?.[s.id]]; })]);
+  if (sig === panesSig) return;
+  panesSig = sig;
   const out = [];
   if (panes.mode === 'janelas') {
     const msg = el('div', 'message', (currentGame() ? `Modo Janelas em ${currentGame()}: cada conta aberta fica na própria janela. ` : 'Modo Janelas: cada jogo aberto fica na própria janela. ') +
