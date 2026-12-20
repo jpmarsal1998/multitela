@@ -8,6 +8,18 @@
 
 Vários jogos e contas lado a lado, cada conta com **login e cookies isolados**, sem limite de telas.
 
+## Interface (1.13)
+
+- **Barra de jogos (esquerda):** um ícone por jogo, com o número de contas jogando e um ponto laranja quando alguma tem aviso. Embaixo: todos os jogos juntos, avisos e configurações. Botão direito no ícone: nova conta, renomear, abrir todas/espera.
+- **Lista de contas:** clique seleciona (moldura roxa no painel) ou abre quem está em espera; duplo clique amplia; botão direito ou ⋯ abre o menu da conta (ampliar, recarregar, espera, minimizar, modo leve, editar, login, proxy, testar IP, duplicar, excluir). Filtros Todas / Jogando / Avisos. Arraste uma conta para mudar a ordem na tela.
+- **Busca (Ctrl+K):** acha contas e ações ("config", "recarregar todas", "layout destaque"…). Enter abre.
+- **Barra de cima:** Grade / Destaque / Janelas, colunas, proporção, "Leve nos escondidos", CPU, RAM e FPS, abrir todas / todas em espera.
+- **Painéis:** a faixa mostra nome e FPS; os botões aparecem ao passar o mouse. Com problema, a moldura fica laranja com "Recarregar agora".
+- **Barra de baixo:** contas abertas, proxies, avisos (clique para ver), último aviso e versão.
+- **Editor da conta:** abas Geral, Login, Proxy e Avançado. Enter salva.
+- **Configurações:** perfis de um clique (Máximo, Equilibrado, Economia) e as opções por seção.
+- **Atalhos:** Alt+1 a 9 amplia o painel, Ctrl+Tab troca de jogo, Ctrl+K busca, Esc volta. Funcionam com o jogo em foco.
+
 ## Contas por jogo (barra lateral)
 - Cole o endereço do jogo (opcional: nome do jogo e da conta) e clique **+ Adicionar conta**.
 - As contas ficam agrupadas por jogo, com "N jogando · M salvas".

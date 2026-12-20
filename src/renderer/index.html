@@ -7,6 +7,34 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <!-- Ícones (desenhados em linha, um só traço) -->
+  <svg class="sprite" aria-hidden="true">
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z"/></symbol>
+    <symbol id="i-feature" viewBox="0 0 24 24"><rect x="3" y="3" width="12" height="18" rx="1"/><path d="M19 3v8M19 15v6"/></symbol>
+    <symbol id="i-windows" viewBox="0 0 24 24"><rect x="3" y="5" width="12" height="10" rx="1"/><rect x="9" y="10" width="12" height="10" rx="1"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M7 4h3v16H7zM14 4h3v16h-3z"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+    <symbol id="i-reload" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></symbol>
+    <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4zM22 9l-6 6M16 9l6 6"/></symbol>
+    <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M20 4C9 4 4 12 4 20c4-6 9-8 12-8M4 20l6-6"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+    <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3 2 20h20zM12 10v4M12 17h0"/></symbol>
+    <symbol id="i-tray" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M4 20h16"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></symbol>
+    <symbol id="i-scale" viewBox="0 0 24 24"><path d="M12 3v18M5 8h14M5 8l-3 7a4 4 0 0 0 6 0zM19 8l-3 7a4 4 0 0 0 6 0z"/></symbol>
+  </svg>
+
   <div id="authScreen" hidden>
     <form id="authForm" class="authCard" autocomplete="on">
       <div class="authBrand">MultiTela</div>
@@ -18,191 +46,98 @@
       <p id="authError" class="authError"></p>
     </form>
   </div>
+
+  <!-- Barra de jogos -->
   <nav id="rail" aria-label="Jogos">
-    <button id="toggleSidebar" class="railBtn menu" title="Recolher/abrir a lista de contas">☰</button>
+    <button id="toggleSidebar" class="logo" title="Mostrar/esconder a lista de contas">M</button>
     <div id="gameRail" class="railList"></div>
+    <button id="railAdd" class="railIcon dashed" title="Adicionar jogo ou conta"><svg><use href="#i-plus"/></svg></button>
+    <div class="railSpace"></div>
+    <button id="railAll" class="railIcon" title="Todos os jogos juntos"><svg><use href="#i-grid"/></svg></button>
+    <button id="railAlerts" class="railIcon" title="Avisos do assistente"><svg><use href="#i-bell"/></svg><span class="dot" hidden></span></button>
+    <button id="railSettings" class="railIcon" title="Configurações"><svg><use href="#i-gear"/></svg></button>
   </nav>
+
+  <!-- Lateral: lista de contas e páginas (adicionar, editar, configurações, avisos) -->
   <aside id="sidebar">
-    <div class="content">
-      <header><strong class="brand">MultiTela</strong></header>
+    <!-- Página: contas -->
+    <section id="pg-list" class="page">
+      <header class="shead">
+        <h1><span id="gameIcon" class="gicon"></span><span id="gameTitle" title="Clique duas vezes para renomear o jogo">MultiTela</span></h1>
+        <div id="gameSub" class="sub"></div>
+      </header>
       <div id="gpuWarn" class="gpuWarn" hidden>
         <span id="gpuWarnText"></span>
-        <button id="gpuRestart" class="primary">⟳ Reiniciar o MultiTela</button>
+        <button id="gpuRestart" class="primary">Reiniciar o MultiTela</button>
       </div>
-      <nav class="tabs">
-        <button data-tab="contas" class="on">Contas</button>
-        <button data-tab="tela">Tela</button>
-      </nav>
+      <label class="search">
+        <svg><use href="#i-search"/></svg>
+        <input id="search" placeholder="Buscar conta ou ação…" spellcheck="false" autocomplete="off">
+        <kbd>Ctrl K</kbd>
+      </label>
+      <div id="filters" class="seg">
+        <button data-filter="all" class="on">Todas <i></i></button>
+        <button data-filter="playing">Jogando <i></i></button>
+        <button data-filter="warn">Avisos <i></i></button>
+      </div>
+      <div class="scroll" id="listWrap">
+        <ul id="cmdList" hidden></ul>
+        <ul id="list"></ul>
+        <p id="empty" class="emptyMsg" hidden></p>
+      </div>
+      <button id="addBtn" class="addBtn"><svg><use href="#i-plus"/></svg><span>Adicionar conta</span></button>
+    </section>
 
-      <section id="tab-contas" class="tab scroll">
-      <form id="addForm" autocomplete="off">
+    <!-- Página: adicionar -->
+    <section id="pg-add" class="page" hidden>
+      <div class="phead"><button class="iconBtn" data-page="list" title="Voltar"><svg><use href="#i-back"/></svg></button><strong>Adicionar conta</strong></div>
+      <form id="addForm" class="scroll pad" autocomplete="off">
+        <p class="hint">Cole o endereço do jogo e aperte Enter. Cada conta tem o próprio login.</p>
         <input id="addUrl" placeholder="Endereço do jogo, ex.: jogo.com.br" required>
         <div class="row">
           <input id="addGame" placeholder="Jogo (opcional)" maxlength="40" list="gamesList">
-          <input id="addName" placeholder="Conta (opcional)" maxlength="40">
+          <input id="addName" placeholder="Nome da conta (opcional)" maxlength="40">
         </div>
         <datalist id="gamesList"></datalist>
-        <button type="submit" class="primary">+ Adicionar conta</button>
+        <button type="submit" class="primary wide">Adicionar</button>
+        <div id="quickAdd" class="quick"></div>
       </form>
-        <ul id="list"></ul>
-        <p id="empty" class="hint">Nenhuma conta ainda. Cole o endereço do jogo acima.</p>
-      </section>
+    </section>
 
-      <section id="tab-tela" class="tab scroll" hidden>
-      <div class="grid2">
-        <label><span id="layoutLabel" class="ellipsis">Layout</span>
-          <select id="layout">
-            <option value="grade">▦ Grade</option>
-            <option value="destaque">◧ Destaque</option>
-            <option value="janelas">❐ Janelas</option>
-          </select>
-        </label>
-        <label>Colunas
-          <select id="columns">
-            <option value="auto">Auto</option>
-            <option>1</option><option>2</option><option>3</option><option>4</option>
-            <option>5</option><option>6</option><option>8</option>
-          </select>
-        </label>
-        <label>Proporção
-          <select id="aspect">
-            <option value="livre">Livre</option>
-            <option value="16:9">16:9</option>
-            <option value="16:10">16:10</option>
-            <option value="4:3">4:3</option>
-            <option value="21:9">21:9</option>
-          </select>
-        </label>
-        <label title="Largura em que o jogo foi feito. O ajuste automático (⤢) dá zoom para caber nessa largura.">Largura p/ ajuste
-          <input id="fitWidth" type="number" min="320" max="4000" step="10">
-        </label>
+    <!-- Página: editar conta -->
+    <section id="editor" class="page" hidden>
+      <div class="phead">
+        <button class="iconBtn" data-act="closeEditor" title="Voltar"><svg><use href="#i-back"/></svg></button>
+        <strong class="edtitle"></strong>
       </div>
-      <div class="fpsBox">
-        <label>Taxa de quadros (FPS)
-          <select id="fps">
-            <option value="auto">Automático (igual ao monitor)</option>
-            <option value="60">60 Hz</option>
-            <option value="144">144 Hz</option>
-            <option value="240">240 Hz</option>
-            <option value="280">280 Hz</option>
-            <option value="320">320 Hz</option>
-            <option value="custom">Personalizado…</option>
-            <option value="unlimited">Sem limite</option>
-          </select>
-        </label>
-        <input id="fpsCustom" type="number" min="10" max="1000" step="1" placeholder="FPS (10 a 1000)" hidden>
-        <label class="check" title="Roda sem sincronia de tela e entrega exatamente o valor escolhido, qualquer que seja o monitor. Precisa reiniciar uma vez.">
-          <input type="checkbox" id="fpsLock"> Fixar FPS no valor escolhido</label>
-        <span class="hint" id="fpsInfo"></span>
-        <label class="check" title="No Automático, com mais de 4 telas aparecendo, cada uma roda no máximo a 60 FPS. Muitas telas a 120/144 FPS sobrecarregam a parte do Chrome que monta a imagem e todas caem juntas.">
-          <input type="checkbox" id="manyCap"> Mais de 4 telas: máx. 60 FPS</label>
-        <label class="mini" title="Jogos que não estão aparecendo (outro jogo da barra, minimizados, bandeja) continuam rodando, com menos quadros.">Jogos escondidos
-          <select id="hiddenFps">
-            <option value="leve">Modo leve (5 FPS, sem imagens)</option>
-            <option value="30">30 FPS</option>
-            <option value="10">10 FPS</option>
-            <option value="60">60 FPS</option>
-            <option value="0">Igual aos outros</option>
-          </select>
-        </label>
-        <label class="mini" title="Desempenho usa mais memória para gastar menos CPU. Precisa reiniciar.">Modo
-          <select id="perfMode">
-            <option value="cpu">⚡ Desempenho (usa mais RAM)</option>
-            <option value="ram">🪶 Economizar RAM (usa mais CPU)</option>
-          </select>
-        </label>
-        <button id="restartBtn" class="primary" hidden>⟳ Reiniciar para aplicar</button>
-      </div>
-      <div class="row">
-        <label class="check"><input type="checkbox" id="borderless"> Sem bordas</label>
-        <label class="check" title="Recarrega sozinho se a página cair, ficar sem internet ou travar"><input type="checkbox" id="autoReconnect"> Reconectar</label>
-      </div>
-      <label class="check" title="A cada 15 s confere cada jogo aberto e avisa no status da conta: tela vazia/preta, jogo parado ou página sem resposta. Tela vazia e conta presa carregando são recuperadas sozinhas (com proxy: a conta é recriada).">
-        <input type="checkbox" id="watch"> Assistente: avisar tela preta ou jogo parado</label>
-      <div class="row">
-        <label class="check"><input type="checkbox" id="watchNotify"> Notificação do Windows</label>
-        <label class="mini" title="Jogo parado ou sem resposta por esse tempo: recarrega a conta">Recarregar parado
-          <select id="watchReload">
-            <option value="0">Não, só avisar</option>
-            <option value="2">após 2 min</option>
-            <option value="5">após 5 min</option>
-            <option value="10">após 10 min</option>
-          </select>
-        </label>
-      </div>
-      <label class="check"><input type="checkbox" id="openAtLogin"> Iniciar com o Windows</label>
-      <label class="check"><input type="checkbox" id="startHidden"> …já escondido na bandeja</label>
-      <label class="check" title="Liga: o zoom aumenta/diminui o jogo inteiro, inclusive o desenho (como uma foto). Mais bonito, mas com zoom abaixo de 100% a placa de vídeo desenha muito mais e pode dar lag. Desligado: zoom leve, só a interface do site muda."><input type="checkbox" id="zoomFull"> Zoom vale para o jogo inteiro (mais pesado)</label>
-      <label class="check" title="Botão direito numa tela: ela ocupa a tela toda. Botão direito de novo ou Esc: volta."><input type="checkbox" id="rightClickFocus"> Botão direito destaca a tela</label>
-      <div class="row">
-        <button id="tray" title="Esconde na bandeja do Windows; os jogos continuam rodando">⬇ Bandeja</button>
-      </div>
-      <div class="row">
-        <button id="muteAll" title="Silenciar/ativar o som de todos">🔇 Todos</button>
-        <button id="reloadAll" title="Recarregar todos">⟳ Todos</button>
-      </div>
-      <div class="row">
-        <button id="allOpen" title="Abrir todos os jogos">▶ Abrir todos</button>
-        <button id="allStandby" title="Todos em espera (0 MB)">⏸ Espera todos</button>
-      </div>
-      <div class="row">
-        <button id="lightOn" title="Modo leve em todas as contas: só textos e números, 5 FPS">🪶 Leve todos</button>
-        <button id="lightOff" title="Desligar o modo leve de todas">🎮 Completo todos</button>
-      </div>
-
-      <details id="diag">
-        <summary>🔎 Diagnóstico de desempenho</summary>
-        <div id="diagBody" class="diagBody">Medindo…</div>
-        <label class="check" title="Usa a placa de vídeo mesmo que o Chrome tenha ela (ou o driver) na lista de bloqueio. Se a tela piscar ou travar, desmarque. Precisa reiniciar.">
-          <input type="checkbox" id="forceGpu"> Forçar placa de vídeo</label>
-      </details>
-      <div class="accountBox" id="accountBox" hidden>
-        <span id="accountName"></span>
-        <button id="logoutBtn" title="Sair desta conta do MultiTela">Sair</button>
-      </div>
-      </section>
-
-      <section id="editor" class="tab scroll" hidden>
-        <div class="edhead">
-          <button data-act="closeEditor" title="Voltar para as contas">← Voltar</button>
-          <strong class="edtitle"></strong>
+      <nav class="seg edtabs">
+        <button data-etab="geral" class="on">Geral</button>
+        <button data-etab="login">Login</button>
+        <button data-etab="proxy">Proxy</button>
+        <button data-etab="avancado">Avançado</button>
+      </nav>
+      <div class="scroll pad edbody">
+        <div class="etab" data-etab="geral">
+          <label class="field">Nome da conta<input class="editName" maxlength="40" placeholder="Conta"></label>
+          <label class="field">Jogo<input class="editGame" maxlength="40" placeholder="Jogo" list="gamesList"></label>
+          <label class="field">Endereço<input class="editUrl" placeholder="Endereço"></label>
+          <div class="row">
+            <label class="field">Painel<select class="editPos"></select></label>
+            <button data-act="toggle" class="showBtn" title="Tirar/colocar na tela"></button>
+          </div>
+          <label class="check"><input type="checkbox" class="autoStart"> Abrir sozinha quando o MultiTela iniciar</label>
+          <div class="row">
+            <button data-act="home" title="Voltar ao endereço cadastrado">Ir para o início</button>
+            <button data-act="external">Abrir no navegador</button>
+          </div>
         </div>
-        <div class="edbody">
-        <div class="row">
-          <input class="editName" maxlength="40" placeholder="Conta">
-          <input class="editGame" maxlength="40" placeholder="Jogo" list="gamesList">
-        </div>
-        <input class="editUrl" placeholder="Endereço">
-        <div class="row">
-          <label class="mini">Painel <select class="editPos"></select></label>
-          <button data-act="toggle" class="showBtn" title="Tirar/colocar na tela"></button>
-          <button data-act="home" title="Voltar ao endereço cadastrado">⌂ Início</button>
-        </div>
-        <input class="watchText" maxlength="80" placeholder="Recarregar se aparecer o texto… (ex.: Desconectado)" title="Opcional. A cada 20s o app procura esse texto na página; se achar, recarrega.">
-        <label class="check"><input type="checkbox" class="autoStart"> Abrir sozinha quando o MultiTela iniciar</label>
-        <div class="row">
-          <label class="mini">FPS desta conta
-            <select class="siteFps">
-              <option value="">Igual ao geral</option>
-              <option value="30">30</option>
-              <option value="60">60</option>
-              <option value="144">144</option>
-              <option value="240">240</option>
-              <option value="280">280</option>
-              <option value="320">320</option>
-              <option value="custom">Personalizado…</option>
-            </select>
-          </label>
-          <input class="siteFpsCustom" type="number" min="10" max="1000" placeholder="FPS" hidden>
-        </div>
-        <p class="hint siteFpsInfo"></p>
-        <fieldset>
-          <legend>Login automático</legend>
-          <label class="check"><input type="checkbox" class="lAuto"> Entrar sozinho quando aparecer a tela de login</label>
-          <input class="lUser" placeholder="Usuário ou e-mail" spellcheck="false" autocomplete="off">
-          <input class="lPass" placeholder="Senha" type="password" autocomplete="new-password">
+        <div class="etab" data-etab="login" hidden>
+          <p class="hint">Entra sozinho quando a tela de login aparecer, inclusive depois de uma reconexão.</p>
+          <label class="check"><input type="checkbox" class="lAuto"> Login automático</label>
+          <label class="field">Usuário ou e-mail<input class="lUser" spellcheck="false" autocomplete="off"></label>
+          <label class="field">Senha<input class="lPass" type="password" autocomplete="new-password"></label>
           <details>
-            <summary>Avançado (se o login não funcionar)</summary>
+            <summary>Se o login não funcionar</summary>
             <input class="lHost" placeholder="Domínio da página de login, ex.: conta.jogo.com" spellcheck="false">
             <input class="lUserSel" placeholder="Seletor do campo usuário, ex.: #email" spellcheck="false">
             <input class="lPassSel" placeholder="Seletor do campo senha, ex.: #senha" spellcheck="false">
@@ -213,96 +148,249 @@
             <button data-act="clearLoginPass" title="Apaga a senha salva desta conta">Apagar senha</button>
           </div>
           <p class="hint lStatus"></p>
-        </fieldset>
-        <fieldset>
-          <legend>Proxy (IP diferente só para esta conta)</legend>
-          <div class="row">
+        </div>
+        <div class="etab" data-etab="proxy" hidden>
+          <p class="hint">IP diferente só para esta conta. Pode colar a linha do Webshare inteira no campo Servidor (ip:porta:usuário:senha).</p>
+          <label class="field">Tipo
             <select class="pType">
               <option value="none">Sem proxy</option>
               <option value="http">HTTP</option>
               <option value="https">HTTPS</option>
               <option value="socks5">SOCKS5 (sem senha)</option>
             </select>
-          </div>
+          </label>
           <div class="row proxyFields">
-            <input class="pHost" placeholder="Servidor (ou cole ip:porta:usuário:senha)" spellcheck="false" title="Pode colar a linha inteira do Webshare: ip:porta:usuário:senha">
-            <input class="pPort" placeholder="Porta" type="number" min="1" max="65535">
+            <label class="field grow">Servidor<input class="pHost" placeholder="ip ou ip:porta:usuário:senha" spellcheck="false"></label>
+            <label class="field port">Porta<input class="pPort" type="number" min="1" max="65535"></label>
           </div>
           <div class="row proxyFields authFields">
-            <input class="pUser" placeholder="Usuário" spellcheck="false" autocomplete="off">
-            <input class="pPass" placeholder="Senha" type="password" autocomplete="new-password">
+            <label class="field">Usuário<input class="pUser" spellcheck="false" autocomplete="off"></label>
+            <label class="field">Senha<input class="pPass" type="password" autocomplete="new-password"></label>
           </div>
-        </fieldset>
-        <div class="row">
-          <button data-act="save" class="primary">Salvar</button>
-          <button data-act="testIp" title="Mostra o IP que esta conta usa">Testar IP</button>
+          <button data-act="testIp" class="wide" title="Mostra o IP que esta conta usa">Testar IP</button>
+          <p class="hint edip"></p>
         </div>
-        <div class="row">
-          <button data-act="feature" title="Usar como tela grande no layout Destaque">★ Destacar</button>
-          <button data-act="external">Abrir no navegador</button>
+        <div class="etab" data-etab="avancado" hidden>
+          <label class="field">Recarregar se aparecer o texto
+            <input class="watchText" maxlength="80" placeholder="ex.: Desconectado" title="A cada 20 s o app procura esse texto na página; se achar, recarrega."></label>
+          <div class="row">
+            <label class="field">FPS desta conta
+              <select class="siteFps">
+                <option value="">Igual ao geral</option>
+                <option value="30">30</option>
+                <option value="60">60</option>
+                <option value="144">144</option>
+                <option value="240">240</option>
+                <option value="280">280</option>
+                <option value="320">320</option>
+                <option value="custom">Personalizado…</option>
+              </select>
+            </label>
+            <label class="field"><span>&nbsp;</span><input class="siteFpsCustom" type="number" min="10" max="1000" placeholder="FPS" hidden></label>
+          </div>
+          <p class="hint siteFpsInfo"></p>
+          <div class="row">
+            <button data-act="feature" title="Usar como tela grande no layout Destaque">Destacar</button>
+            <button data-act="duplicate" title="Nova conta com os mesmos ajustes (login separado)">Duplicar</button>
+          </div>
+          <div class="row">
+            <button data-act="clear">Limpar login e cookies</button>
+            <button data-act="remove" class="danger">Excluir conta</button>
+          </div>
         </div>
-        <div class="row">
-          <button data-act="clear">Limpar login</button>
-          <button data-act="remove" class="danger">Excluir</button>
-        </div>
-              </div>
-        <p class="hint edip"></p>
-      </section>
+      </div>
+      <div class="pfoot"><button data-act="save" class="primary wide">Salvar</button></div>
+    </section>
 
-      <footer>
-        <span id="stats">CPU — · 0 painéis</span>
-        <button id="updateBtn" class="upd" title="Verificar atualizações"></button>
-      </footer>
-    </div>
+    <!-- Página: configurações -->
+    <section id="pg-settings" class="page" hidden>
+      <div class="phead"><button class="iconBtn" data-page="list" title="Voltar"><svg><use href="#i-back"/></svg></button><strong>Configurações</strong></div>
+      <div class="scroll pad">
+        <h3>Perfil rápido</h3>
+        <div class="presets">
+          <button data-preset="max"><svg><use href="#i-bolt"/></svg><b>Máximo</b><span>Tudo no FPS do monitor</span></button>
+          <button data-preset="eq"><svg><use href="#i-scale"/></svg><b>Equilibrado</b><span>Escondidos em modo leve</span></button>
+          <button data-preset="eco"><svg><use href="#i-leaf"/></svg><b>Economia</b><span>30 FPS e menos memória</span></button>
+        </div>
+
+        <h3>Desempenho</h3>
+        <label class="field">Taxa de quadros (FPS)
+          <select id="fps">
+            <option value="auto">Automático (igual ao monitor)</option>
+            <option value="60">60</option>
+            <option value="144">144</option>
+            <option value="240">240</option>
+            <option value="280">280</option>
+            <option value="320">320</option>
+            <option value="custom">Personalizado…</option>
+            <option value="unlimited">Sem limite</option>
+          </select>
+        </label>
+        <input id="fpsCustom" type="number" min="10" max="1000" step="1" placeholder="FPS (10 a 1000)" hidden>
+        <p class="hint" id="fpsInfo"></p>
+        <label class="check" title="Roda sem sincronia de tela e entrega exatamente o valor escolhido. Precisa reiniciar uma vez.">
+          <input type="checkbox" id="fpsLock"> Fixar FPS no valor escolhido</label>
+        <label class="check" title="No Automático, com mais de 4 telas aparecendo, cada uma roda no máximo a 60 FPS.">
+          <input type="checkbox" id="manyCap"> Mais de 4 telas: no máximo 60 FPS</label>
+        <label class="field" title="Jogos que não estão aparecendo continuam rodando, com menos quadros.">Jogos escondidos ou minimizados
+          <select id="hiddenFps">
+            <option value="leve">Modo leve (5 FPS, sem imagens)</option>
+            <option value="30">30 FPS</option>
+            <option value="10">10 FPS</option>
+            <option value="60">60 FPS</option>
+            <option value="0">Igual aos outros</option>
+          </select>
+        </label>
+        <label class="field" title="Desempenho usa mais memória para gastar menos CPU. Precisa reiniciar.">Uso de memória
+          <select id="perfMode">
+            <option value="cpu">Desempenho (usa mais RAM)</option>
+            <option value="ram">Economizar RAM (usa mais CPU)</option>
+          </select>
+        </label>
+        <button id="restartBtn" class="primary wide" hidden>Reiniciar para aplicar</button>
+
+        <h3>Tela</h3>
+        <label class="field" title="Largura em que o jogo foi feito. O ajuste automático dá zoom para caber nessa largura.">Largura para o ajuste automático
+          <input id="fitWidth" type="number" min="320" max="4000" step="10"></label>
+        <label class="check"><input type="checkbox" id="borderless"> Sem bordas (esconde a faixa de cada painel)</label>
+        <label class="check" title="Liga: o zoom aumenta/diminui o jogo inteiro, inclusive o desenho (como uma foto). Mais bonito, mas com zoom abaixo de 100% a placa de vídeo desenha muito mais e pode dar lag. Desligado: zoom leve, só a interface do site muda."><input type="checkbox" id="zoomFull"> Zoom vale para o jogo inteiro (mais pesado)</label>
+        <label class="check" title="Botão direito numa tela: ela ocupa a tela toda. De novo ou Esc: volta."><input type="checkbox" id="rightClickFocus"> Botão direito no jogo amplia a tela</label>
+
+        <h3>Assistente</h3>
+        <label class="check" title="Recarrega sozinho se a página cair, ficar sem internet ou travar"><input type="checkbox" id="autoReconnect"> Reconectar sozinho</label>
+        <label class="check" title="A cada 15 s confere cada jogo: tela preta, jogo parado ou página sem resposta."><input type="checkbox" id="watch"> Avisar tela preta ou jogo parado</label>
+        <label class="check"><input type="checkbox" id="watchNotify"> Notificação do Windows</label>
+        <label class="field" title="Jogo parado ou sem resposta por esse tempo: recarrega a conta">Jogo parado
+          <select id="watchReload">
+            <option value="0">Só avisar</option>
+            <option value="2">Recarregar após 2 min</option>
+            <option value="5">Recarregar após 5 min</option>
+            <option value="10">Recarregar após 10 min</option>
+          </select>
+        </label>
+
+        <h3>Todas as contas</h3>
+        <div class="row">
+          <button id="allOpen">Abrir todas</button>
+          <button id="allStandby">Todas em espera</button>
+        </div>
+        <div class="row">
+          <button id="lightOn">Leve em todas</button>
+          <button id="lightOff">Completo em todas</button>
+        </div>
+        <div class="row">
+          <button id="muteAll">Som de todas</button>
+          <button id="reloadAll">Recarregar todas</button>
+        </div>
+
+        <h3>Sistema</h3>
+        <label class="check"><input type="checkbox" id="openAtLogin"> Iniciar com o Windows</label>
+        <label class="check"><input type="checkbox" id="startHidden"> …já escondido na bandeja</label>
+        <button id="tray" class="wide" title="Esconde na bandeja; os jogos continuam rodando">Esconder na bandeja</button>
+
+        <details id="diag">
+          <summary>Diagnóstico de desempenho</summary>
+          <div id="diagBody" class="diagBody">Medindo…</div>
+          <label class="check" title="Usa a placa de vídeo mesmo que o Chrome tenha ela na lista de bloqueio. Precisa reiniciar.">
+            <input type="checkbox" id="forceGpu"> Forçar placa de vídeo</label>
+        </details>
+        <div class="accountBox" id="accountBox" hidden>
+          <span id="accountName"></span>
+          <button id="logoutBtn" title="Sair desta conta do MultiTela">Sair</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Página: avisos -->
+    <section id="pg-alerts" class="page" hidden>
+      <div class="phead"><button class="iconBtn" data-page="list" title="Voltar"><svg><use href="#i-back"/></svg></button><strong>Avisos</strong>
+        <button id="alertsClear" class="link">Limpar</button></div>
+      <div class="scroll pad"><ul id="alertList"></ul><p id="alertsEmpty" class="emptyMsg">Nenhum aviso. O assistente avisa aqui quando um jogo cair, travar ou ficar com a tela preta.</p></div>
+    </section>
   </aside>
+
+  <!-- Barra de cima -->
+  <header id="topbar">
+    <strong id="topTitle"></strong>
+    <div class="seg layoutSeg" id="layoutSeg">
+      <button data-layout="grade" title="Grade"><svg><use href="#i-grid"/></svg>Grade</button>
+      <button data-layout="destaque" title="Uma tela grande e as outras ao lado"><svg><use href="#i-feature"/></svg>Destaque</button>
+      <button data-layout="janelas" title="Cada conta numa janela própria"><svg><use href="#i-windows"/></svg>Janelas</button>
+    </div>
+    <label class="tsel" title="Colunas"><select id="columns">
+      <option value="auto">Colunas: auto</option>
+      <option value="1">1 coluna</option><option value="2">2 colunas</option><option value="3">3 colunas</option><option value="4">4 colunas</option>
+      <option value="5">5 colunas</option><option value="6">6 colunas</option><option value="8">8 colunas</option>
+    </select></label>
+    <label class="tsel" title="Proporção"><select id="aspect">
+      <option value="livre">Livre</option>
+      <option value="16:9">16:9</option>
+      <option value="16:10">16:10</option>
+      <option value="4:3">4:3</option>
+      <option value="21:9">21:9</option>
+    </select></label>
+    <button id="hiddenLight" class="tchip" title="Jogos escondidos ou minimizados rodam em modo leve (5 FPS)"><svg><use href="#i-leaf"/></svg>Leve nos escondidos</button>
+    <span class="grow"></span>
+    <span id="stats" class="stats"></span>
+    <button id="openAllTop" class="tchip"><svg><use href="#i-play"/></svg><span>Abrir todas</span></button>
+  </header>
+
+  <!-- Barra de status -->
+  <footer id="statusbar">
+    <span id="sbCount"></span>
+    <span id="sbProxy"></span>
+    <button id="sbWarn" class="sbWarn" hidden></button>
+    <span id="sbToast" class="toast"></span>
+    <span class="grow"></span>
+    <span class="keys">Alt+1–9 ampliar · Ctrl+Tab próximo jogo · Ctrl+K buscar</span>
+    <button id="updateBtn" class="upd" title="Verificar atualizações"></button>
+  </footer>
+
   <div id="panesLayer"></div>
 
   <template id="groupTpl">
     <li class="group">
       <div class="ghead">
-        <span class="gname" title="Clique duas vezes para renomear o jogo"></span>
+        <span class="gname"></span>
         <span class="gcount"></span>
-        <button data-gact="addAccount" title="Nova conta deste jogo (login separado)">+ Conta</button>
+        <button data-gact="addAccount" class="iconBtn small" title="Nova conta deste jogo (login separado)"><svg><use href="#i-plus"/></svg></button>
       </div>
       <ul class="accounts"></ul>
     </li>
   </template>
 
   <template id="itemTpl">
-    <li class="item">
-      <div class="acc">
-        <div class="info">
-          <div class="nameline"><span class="name"></span><span class="mem"></span></div>
-          <div class="statusline"><span class="chip"></span><span class="ipinfo"></span></div>
-        </div>
-        <div class="btns">
-          <button data-act="solo" class="solo" title="Ver só esta conta (clique de novo para voltar)">Ver</button>
-          <button data-act="light" class="light" title="Modo leve: só textos e números, 5 FPS">🪶</button>
-          <button data-act="more" title="Editar, proxy e mais">✎</button>
-          <button data-act="minimize" class="min" title="Minimizar (continua rodando)">_</button>
-          <button data-act="standby" class="standby" title="Abrir jogo / colocar em espera (0 MB)">⏻</button>
-        </div>
-      </div>
+    <li class="item" draggable="true">
+      <span class="av"><b></b><i class="dot"></i></span>
+      <span class="info">
+        <span class="name"></span>
+        <span class="sub"></span>
+      </span>
+      <span class="acts">
+        <button data-act="standby" class="iconBtn pp" title="Abrir / colocar em espera"><svg><use href="#i-pause"/></svg></button>
+        <button data-act="menu" class="iconBtn" title="Mais ações"><svg><use href="#i-more"/></svg></button>
+      </span>
     </li>
   </template>
 
   <template id="barTpl">
     <div class="pbar">
-      <button data-act="mute" class="mute" title="Som">🔊</button>
-      <button data-act="light" class="light" title="Modo leve: só textos e números, 5 FPS (economiza CPU e placa de vídeo)">🪶</button>
-      <span class="chip"></span>
+      <i class="dot"></i>
       <span class="pname"></span>
+      <span class="meta"></span>
+      <span class="warnTxt"></span>
+      <button data-act="reload" class="fixNow">Recarregar agora</button>
       <span class="spacer"></span>
-      <button data-act="zoomOut" title="Diminuir zoom">−</button>
-      <span class="zoom"></span>
-      <button data-act="zoomIn" title="Aumentar zoom">+</button>
-      <button data-act="fit" class="fit" title="Ajuste automático: zoom para caber no painel">⤢</button>
-      <button data-act="reload" title="Recarregar">⟳</button>
-      <button data-act="solo" class="solo" title="Tela inteira (ou clique com o botão direito no jogo). Esc volta.">⛶</button>
-      <button data-act="feature" class="feat" title="Destacar (tela grande)">★</button>
-      <button data-act="standby" title="Colocar em espera (libera a memória)">⏻</button>
-      <button data-act="minimize" title="Minimizar (continua rodando)">_</button>
-      <button data-act="toggle" title="Tirar da tela">×</button>
+      <span class="tools">
+        <button data-act="mute" class="iconBtn mute" title="Som"><svg><use href="#i-sound"/></svg></button>
+        <button data-act="zoomOut" class="iconBtn" title="Diminuir zoom"><svg><use href="#i-minus"/></svg></button>
+        <span class="zoom"></span>
+        <button data-act="zoomIn" class="iconBtn" title="Aumentar zoom"><svg><use href="#i-plus"/></svg></button>
+        <button data-act="fit" class="iconBtn fit" title="Ajuste automático: zoom para caber no painel"><svg><use href="#i-fit"/></svg></button>
+        <button data-act="reload" class="iconBtn" title="Recarregar"><svg><use href="#i-reload"/></svg></button>
+        <button data-act="solo" class="iconBtn solo" title="Ampliar (Esc volta)"><svg><use href="#i-expand"/></svg></button>
+        <button data-act="menu" class="iconBtn" title="Mais ações"><svg><use href="#i-more"/></svg></button>
+      </span>
     </div>
   </template>
   <script src="app.js"></script>

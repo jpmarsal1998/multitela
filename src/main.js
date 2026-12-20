@@ -47,11 +47,13 @@ if (!app.requestSingleInstanceLock()) app.quit();
 
 // ---------- Constantes de layout (iguais ao CSS da barra lateral) ----------
 // Barra de jogos (sempre visível) + painel de contas.
-const RAIL_W = 46;
-const SIDEBAR_OPEN = RAIL_W + 320;
+const RAIL_W = 64; // barra de jogos (ícones)
+const SIDEBAR_OPEN = RAIL_W + 290;
 const SIDEBAR_CLOSED = RAIL_W;
-const BAR_H = 26;
-const GAP = 3;
+const TOP_H = 48; // barra de cima (layout, colunas, CPU/RAM/FPS)
+const BOTTOM_H = 28; // barra de status (avisos, atalhos, versão)
+const BAR_H = 28; // faixa de cada painel (nome, FPS, botões)
+const GAP = 6; // espaço entre painéis (a moldura de seleção fica nele)
 const ASPECTS = { livre: 0, '16:9': 16 / 9, '16:10': 16 / 10, '4:3': 4 / 3, '21:9': 21 / 9 };
 const LAYOUTS = ['grade', 'destaque', 'janelas'];
 
@@ -782,8 +784,15 @@ function createView(s) {
   // Botão direito no jogo: destaca esta tela (de novo = volta). Se o jogo usa o
   // botão direito para algo, ele bloqueia o menu e nada muda.
   wc.on('context-menu', () => { if (state.rightClickFocus) focusToggle(s.id); });
-  wc.on('before-input-event', (_e, input) => {
-    if (input.type === 'keyDown' && input.key === 'Escape' && soloId) { soloId = null; syncViews(); }
+  wc.on('before-input-event', (e, input) => {
+    if (input.type !== 'keyDown') return;
+    if (input.key === 'Escape' && soloId) { soloId = null; syncViews(); return; }
+    // Atalhos do MultiTela funcionam mesmo com o jogo em foco: Alt+1..9, Ctrl+Tab, Ctrl+K.
+    const k = String(input.key || '');
+    if ((input.alt && !input.control && /^[1-9]$/.test(k)) || (input.control && !input.alt && (k === 'Tab' || k.toLowerCase() === 'k'))) {
+      e.preventDefault();
+      if (win && !win.isDestroyed()) win.webContents.send('key', { key: k, shift: !!input.shift, control: !!input.control, alt: !!input.alt });
+    }
   });
   views.set(s.id, view);
   if (s.proxy.type !== 'none') wc.setWebRTCIPHandlingPolicy('disable_non_proxied_udp'); // não vazar o IP real
@@ -993,7 +1002,7 @@ function layout() {
   const { width, height } = win.getContentBounds();
   // Tela destacada ocupa tudo: a barra lateral recolhe enquanto isso.
   const left = state.sidebarOpen && !soloId ? SIDEBAR_OPEN : SIDEBAR_CLOSED;
-  const area = { x: left, y: 0, w: width - left, h: height };
+  const area = { x: left, y: TOP_H, w: width - left, h: Math.max(100, height - TOP_H - BOTTOM_H) };
   const barH = state.borderless ? 0 : BAR_H;
   const panes = [];
 
@@ -1079,7 +1088,7 @@ function layout() {
   }
   shownNow = shownIds;
   refreshSeen();
-  win.webContents.send('panes', { mode, barH, panes });
+  win.webContents.send('panes', { mode, barH, panes, left, top: TOP_H, bottom: BOTTOM_H });
 }
 
 function publicState() {
@@ -1365,6 +1374,27 @@ const commands = {
     s.autoFit = !s.autoFit;
     if (!s.autoFit) { s.zoom = 1; applyZoom(s, views.get(s.id)); }
   },
+  // Arrastar na lista: a conta vai para antes de outra (ou para o fim do jogo dela).
+  reorder({ id, before }) {
+    const s = site(id); if (!s) return;
+    const b = before ? site(before) : null;
+    if (b === s) return;
+    state.sites.splice(state.sites.indexOf(s), 1);
+    if (b) { if (b.game !== s.game) s.game = b.game; state.sites.splice(state.sites.indexOf(b), 0, s); return; }
+    let at = state.sites.length;
+    for (let i = state.sites.length - 1; i >= 0; i--) if (state.sites[i].game === s.game) { at = i + 1; break; }
+    state.sites.splice(at, 0, s);
+  },
+  // Duplicar: mesma página e ajustes, login separado (sem senha nem proxy copiados).
+  duplicate({ id }) {
+    const s = site(id); if (!s) return;
+    const nid = 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const copy = {
+      ...s, id: nid, name: (s.name + ' (cópia)').slice(0, 40), active: true, running: true, minimized: false,
+      proxy: cleanProxy(), login: cleanLogin(), winBounds: null
+    };
+    state.sites.splice(state.sites.indexOf(s) + 1, 0, copy);
+  },
   move({ id, delta }) {
     const i = state.sites.findIndex((s) => s.id === String(id)), j = i + Number(delta);
     if (i < 0 || j < 0 || j >= state.sites.length) return;
@@ -1527,6 +1557,26 @@ function broadcastFps() {
     for (const f of v.webContents.mainFrame.framesInSubtree) { try { f.send('mt:fps', msg); } catch (_) { /* frame saiu */ } }
   }
 }
+
+// Menu da conta (⋯ ou botão direito). É um menu do sistema porque os jogos ficam por
+// cima do HTML da janela: um menu desenhado no HTML ficaria escondido atrás deles.
+ipcMain.handle('menu', (_e, items, pos) => new Promise((resolve) => {
+  if (!win || win.isDestroyed() || !Array.isArray(items)) return resolve(null);
+  let chosen = null;
+  const build = (list) => list.slice(0, 40).map((it) => {
+    if (!it || it.type === 'separator') return { type: 'separator' };
+    const o = { label: String(it.label || '').slice(0, 80), enabled: it.enabled !== false };
+    if (it.type === 'checkbox') { o.type = 'checkbox'; o.checked = !!it.checked; }
+    if (it.accelerator) { o.accelerator = String(it.accelerator).slice(0, 20); o.registerAccelerator = false; }
+    if (Array.isArray(it.submenu)) o.submenu = build(it.submenu);
+    else o.click = () => { chosen = String(it.id || ''); };
+    return o;
+  });
+  const menu = Menu.buildFromTemplate(build(items));
+  const opts = { window: win, callback: () => setTimeout(() => resolve(chosen), 30) };
+  if (pos && Number.isFinite(pos.x) && Number.isFinite(pos.y)) Object.assign(opts, { x: Math.round(pos.x), y: Math.round(pos.y) });
+  menu.popup(opts);
+}));
 
 const OPEN_WHEN_LOCKED = new Set(['login', 'checkUpdate', 'installUpdate']);
 ipcMain.handle('cmd', async (_e, name, args = {}) => {
