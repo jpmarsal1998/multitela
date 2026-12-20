@@ -233,8 +233,9 @@
         <p class="hint" id="fpsInfo"></p>
         <label class="check" title="Roda sem sincronia de tela e entrega exatamente o valor escolhido. Precisa reiniciar uma vez.">
           <input type="checkbox" id="fpsLock"> Fixar FPS no valor escolhido</label>
-        <label class="check" title="No Automático, com mais de 4 telas aparecendo, cada uma roda no máximo a 60 FPS.">
-          <input type="checkbox" id="manyCap"> Mais de 4 telas: no máximo 60 FPS</label>
+        <label class="check" title="No Automático, com 2 telas ou mais aparecendo, cada uma roda no máximo a 60 FPS. Conta com FPS próprio (Avançado) não entra.">
+          <input type="checkbox" id="manyCap"> 2 telas ou mais: no máximo 60 FPS</label>
+        <p class="hint" id="manyCapInfo"></p>
         <label class="field" title="Jogos que não estão aparecendo continuam rodando, com menos quadros.">Jogos escondidos ou minimizados
           <select id="hiddenFps">
             <option value="leve">Modo leve (5 FPS, sem imagens)</option>

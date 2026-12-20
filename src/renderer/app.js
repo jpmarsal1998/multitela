@@ -477,6 +477,13 @@ function renderSettings() {
   $('fpsLock').checked = state.fpsLock;
   $('fpsLock').disabled = state.fps === 'unlimited';
   $('manyCap').checked = state.manyCap;
+  // Mostra se a regra está valendo agora (e por que não, quando não está).
+  const seenN = (memory.diag?.seen || []).length;
+  $('manyCapInfo').textContent = !state.manyCap ? '' :
+    state.fps !== 'auto' ? 'Só vale com a taxa em Automático.' :
+    state.monitorHz <= 60 ? 'Seu monitor já é de 60 Hz: não muda nada.' :
+    seenN >= 2 ? `Valendo agora: ${seenN} telas aparecendo, cada uma até 60 FPS.` :
+    `Desligada agora: ${seenN} tela${seenN === 1 ? '' : 's'} aparecendo (liga a partir de 2).`;
   if (act !== $('hiddenFps')) $('hiddenFps').value = String(state.hiddenFps);
   const hz = state.monitorHz;
   const n = state.fps === 'custom' ? state.fpsCustom : Number(state.fps);
@@ -1041,6 +1048,7 @@ multitela.on('panes', (p) => { panes = p; if (state) { renderPanes(); renderList
 multitela.on('memory', (m) => {
   memory = m;
   if (!state) return;
+  if (page === 'settings') renderSettings();
   renderHead(); renderList(); renderStats(); renderDiag();
   if (panes.panes.length) renderPanes();
 });

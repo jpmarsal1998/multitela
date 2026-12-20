@@ -226,7 +226,7 @@ function loadState() {
     fps: FPS_CHOICES.includes(String(data.fps)) ? String(data.fps) : 'auto',
     fpsCustom: clampFps(data.fpsCustom || 75),
     fpsLock: !!data.fpsLock,            // fixar: exato, sem depender do monitor
-    manyCap: data.manyCap !== false,    // Automático com mais de 4 telas: no máximo 60 FPS
+    manyCap: data.manyCap !== false,    // Automático com 2 telas ou mais: no máximo 60 FPS
     hiddenFps: data.hiddenFps === 'leve' ? 'leve' : [0, 10, 30, 60].includes(Number(data.hiddenFps)) ? Number(data.hiddenFps) : 'leve', // jogos escondidos ('leve' = modo leve, 0 = igual)
     monitorHz: Number(data.monitorHz) || 60,
     startHidden: !!data.startHidden,   // ...já escondido na bandeja
@@ -1546,7 +1546,7 @@ function wantsLimit(s) {
 }
 
 // ---------- Quem está aparecendo (para economizar quadros de quem não está) ----------
-const MANY_PANELS = 4;
+const MANY_PANELS = 2; // 2 telas ou mais aparecendo
 let seenIds = new Set();
 function computeSeen() {
   const out = new Set();
@@ -1581,7 +1581,7 @@ function targetFps(s) {
   if (choice === 'auto' && s) {
     const auto = n || hz;
     if (!seenIds.has(s.id) && state.hiddenFps > 0) n = Math.min(auto, state.hiddenFps); // escondido
-    else if (state.manyCap && seenIds.size > MANY_PANELS && hz > 60) n = Math.min(auto, 60); // muitas telas
+    else if (state.manyCap && seenIds.size >= MANY_PANELS && hz > 60) n = Math.min(auto, 60); // muitas telas
   }
   // Com sincronia de tela, alvo >= monitor = o próprio monitor já limita; segurar quadros
   // só derrubaria para a metade quando um quadro chega um pouco adiantado.
