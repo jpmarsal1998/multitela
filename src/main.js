@@ -92,13 +92,16 @@ const PERF = early.perfMode !== 'ram';
 // o Chrome fica reiniciando ele sem parar e o app congela. Melhor cair para o processador.)
 // Opcional: usar a placa de vídeo mesmo se o Chrome tiver ela (ou o driver) na lista de bloqueio.
 if (early.forceGpu) app.commandLine.appendSwitch('ignore-gpu-blocklist');
-if (PERF) {
-  app.commandLine.appendSwitch('js-flags', '--max-semi-space-size=32');
-} else {
+// Anúncios e iframes de outros sites (login, chat, estatísticas) rodam no mesmo processo
+// do jogo, em vez de cada site abrir um processo próprio. Menos processos e menos RAM;
+// o isolamento entre sites fica menor. Padrão: ligado. Decidido ao abrir o app.
+const JOIN_FRAMES = early.joinFrames !== false || !PERF;
+if (JOIN_FRAMES) {
   app.commandLine.appendSwitch('disable-site-isolation-trials');
-  app.commandLine.appendSwitch('js-flags', '--optimize-for-size --max-semi-space-size=2');
   DISABLED_FEATURES.push('SpareRendererForSitePerProcess'); // sem processo "reserva" ocioso
 }
+if (PERF) app.commandLine.appendSwitch('js-flags', '--max-semi-space-size=32');
+else app.commandLine.appendSwitch('js-flags', '--optimize-for-size --max-semi-space-size=2');
 app.commandLine.appendSwitch('disable-features', DISABLED_FEATURES.join(','));
 if (UNCAPPED) {
   app.commandLine.appendSwitch('disable-frame-rate-limit');
@@ -226,7 +229,8 @@ function loadState() {
     fps: FPS_CHOICES.includes(String(data.fps)) ? String(data.fps) : 'auto',
     fpsCustom: clampFps(data.fpsCustom || 75),
     fpsLock: !!data.fpsLock,            // fixar: exato, sem depender do monitor
-    manyCap: data.manyCap !== false,    // Automático com 2 telas ou mais: no máximo 60 FPS
+    manyCap: data.manyCap !== false,
+    joinFrames: data.joinFrames !== false, // anúncios/iframes no processo do jogo (precisa reiniciar)    // Automático com 2 telas ou mais: no máximo 60 FPS
     hiddenFps: data.hiddenFps === 'leve' ? 'leve' : [0, 10, 30, 60].includes(Number(data.hiddenFps)) ? Number(data.hiddenFps) : 'leve', // jogos escondidos ('leve' = modo leve, 0 = igual)
     monitorHz: Number(data.monitorHz) || 60,
     startHidden: !!data.startHidden,   // ...já escondido na bandeja
@@ -1118,7 +1122,7 @@ function publicState() {
     edition: EDITION ? APP_TITLE : '',
     auth: auth.state(),
     uncapped: UNCAPPED,
-    needsRestart: wantsUncapped(state) !== UNCAPPED || (state.perfMode !== 'ram') !== PERF || state.forceGpu !== !!early.forceGpu,
+    needsRestart: wantsUncapped(state) !== UNCAPPED || (state.perfMode !== 'ram') !== PERF || (state.joinFrames || state.perfMode === 'ram') !== JOIN_FRAMES || state.forceGpu !== !!early.forceGpu,
     gpuOff: !!gpuDiag && !String(gpuDiag.status.gpu_compositing || '').startsWith('enabled'),
     gpuCrashes,
     running: [...views.keys()],
@@ -1505,6 +1509,7 @@ const commands = {
   lightAll({ value }) { for (const s of state.sites) s.light = !!value; broadcastFps(); },
   forceGpu() { state.forceGpu = !state.forceGpu; },
   manyCap() { state.manyCap = !state.manyCap; broadcastFps(); },
+  joinFrames() { state.joinFrames = !state.joinFrames; },
   hiddenFps({ value }) { const n = Number(value); if (value === 'leve') state.hiddenFps = 'leve'; else if ([0, 10, 30, 60].includes(n)) state.hiddenFps = n; broadcastFps(); },
   fpsLock() { state.fpsLock = !state.fpsLock; broadcastFps(); },
   siteFps({ id, value, custom }) {

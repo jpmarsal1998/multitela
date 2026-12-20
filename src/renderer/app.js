@@ -477,6 +477,8 @@ function renderSettings() {
   $('fpsLock').checked = state.fpsLock;
   $('fpsLock').disabled = state.fps === 'unlimited';
   $('manyCap').checked = state.manyCap;
+  $('joinFrames').checked = state.joinFrames || state.perfMode === 'ram';
+  $('joinFrames').disabled = state.perfMode === 'ram'; // "Economizar RAM" já junta sempre
   // Mostra se a regra está valendo agora (e por que não, quando não está).
   const seenN = (memory.diag?.seen || []).length;
   $('manyCapInfo').textContent = !state.manyCap ? '' :
@@ -992,6 +994,7 @@ $('fps').addEventListener('change', (e) => cmd('fps', { value: e.target.value })
 $('fpsCustom').addEventListener('change', (e) => cmd('fps', { value: 'custom', custom: e.target.value }));
 $('fpsLock').addEventListener('change', () => cmd('fpsLock'));
 $('manyCap').addEventListener('change', () => cmd('manyCap'));
+$('joinFrames').addEventListener('change', () => cmd('joinFrames'));
 $('hiddenFps').addEventListener('change', (e) => cmd('hiddenFps', { value: e.target.value }));
 $('perfMode').addEventListener('change', (e) => cmd('perfMode', { value: e.target.value }));
 $('forceGpu').addEventListener('change', () => cmd('forceGpu'));
