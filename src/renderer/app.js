@@ -381,7 +381,8 @@ function fillForm(box, s) {
   q('.lUserSel').value = s.login.userSel;
   q('.lPassSel').value = s.login.passSel;
   q('.lSubmitSel').value = s.login.submitSel;
-  q('details').open = !!(s.login.host || s.login.userSel || s.login.passSel || s.login.submitSel);
+  q('.lOpenSel').value = s.login.openSel || '';
+  q('details').open = !!(s.login.host || s.login.userSel || s.login.passSel || s.login.submitSel || s.login.openSel);
   q('.pType').value = s.proxy.type;
   q('.pHost').value = s.proxy.host;
   q('.pPort').value = s.proxy.port || '';
@@ -833,7 +834,7 @@ async function runAction(act, id, box) {
         id, name: q('.editName'), game: q('.editGame'), url: q('.editUrl'), watchText: q('.watchText'),
         proxy: { type: q('.pType'), host: q('.pHost'), port: q('.pPort'), user: q('.pUser'), pass: q('.pPass') },
         autoStart: box.querySelector('.autoStart').checked,
-        login: { auto: box.querySelector('.lAuto').checked, user: q('.lUser'), pass: q('.lPass'), host: q('.lHost'), userSel: q('.lUserSel'), passSel: q('.lPassSel'), submitSel: q('.lSubmitSel') }
+        login: { auto: box.querySelector('.lAuto').checked, user: q('.lUser'), pass: q('.lPass'), host: q('.lHost'), userSel: q('.lUserSel'), passSel: q('.lPassSel'), submitSel: q('.lSubmitSel'), openSel: q('.lOpenSel') }
       };
       const pos = q('.editPos');
       closeEditor();

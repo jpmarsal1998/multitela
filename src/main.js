@@ -178,7 +178,8 @@ function cleanLogin(l) {
     user: String(l.user || '').slice(0, 200),
     pass: String(l.pass || ''),         // codificada (proxySecret)
     host: sel(l.host),                  // domínio da página de login, se for outro
-    userSel: sel(l.userSel), passSel: sel(l.passSel), submitSel: sel(l.submitSel)
+    userSel: sel(l.userSel), passSel: sel(l.passSel), submitSel: sel(l.submitSel),
+    openSel: sel(l.openSel)             // botão que abre a tela de login ("Já tenho conta"), se precisar
   };
 }
 

@@ -52,6 +52,27 @@ const PAGE_SCRIPT = `(async (cfg) => {
   // Etapa só de usuário (sem campo de senha ainda).
   const userStep = !pass && cfg.user ? (q(cfg.userSel) || textInputs(document).find(looksUser) || null) : null;
   if (cfg.mode === 'probe') return pass ? 'senha' : (userStep && !userStep.value ? 'usuario' : '');
+  // Página de entrada sem formulário ("Já tenho conta" leva ao login): clica no botão.
+  // Só textos que não existem dentro de um jogo já logado; "Entrar" sozinho fica de fora
+  // (jogos têm "Entrar" na dungeon, na guilda...).
+  if (cfg.mode === 'opener') {
+    if (pass || userStep) return '';
+    const all = [...document.querySelectorAll('button,a,[role=button],input[type=button],input[type=submit]')].filter(vis);
+    const txt = (b) => (b.textContent || b.value || b.getAttribute('aria-label') || '').replace(/\\s+/g, ' ').trim();
+    let target = null;
+    const own = String(cfg.openSel || '').trim();
+    if (own) {
+      try { const e = document.querySelector(own); if (vis(e)) target = e; } catch (_) { /* não é seletor: é texto */ }
+      if (!target) target = all.find((b) => txt(b).toLowerCase() === own.toLowerCase()) || null;
+    }
+    if (!target && !own) {
+      const re = /^(j[aá] (tenho|possuo) (uma )?conta|fazer login|fa[cç]a login|entrar na (minha )?conta|i (already )?have an account|already have an account\\??|sign in|log in|ya tengo (una )?cuenta|iniciar sesi[oó]n)\\s*[→›>]?$/i;
+      target = all.find((b) => txt(b).length <= 40 && re.test(txt(b))) || null;
+    }
+    if (!target) return '';
+    target.click();
+    return 'clicado';
+  }
   if (!pass && !userStep) return 'sem-formulario';
   if (pass && pass.value) return 'ja-preenchido';
   // Preenche de um jeito que sites feitos em React/Vue também percebem.
@@ -99,6 +120,7 @@ function attach(wc, getSite, onStatus) {
   let timer = null;
   let busy = false;
   let checkTimer = null;
+  let opens = []; // cliques em "Já tenho conta"
 
   // Frames do site da conta onde há tela de login. O principal primeiro.
   function frames(s) {
@@ -109,7 +131,7 @@ function attach(wc, getSite, onStatus) {
   const run = (frame, cfg) => frame.executeJavaScript(`${PAGE_SCRIPT}(${JSON.stringify(cfg)})`, true);
   function cfgOf(s, mode) {
     const L = s.login;
-    return { mode, user: L.user, pass: L.pass, userSel: L.userSel, passSel: L.passSel, submitSel: L.submitSel };
+    return { mode, user: L.user, pass: L.pass, userSel: L.userSel, passSel: L.passSel, submitSel: L.submitSel, openSel: L.openSel };
   }
   // Ainda tem tela de login em algum frame?
   async function loginVisible(s) {
@@ -159,6 +181,21 @@ function attach(wc, getSite, onStatus) {
         fastUntil = Date.now() + FAST_FOR_MS;
         return;
       }
+      // Sem formulário: talvez seja a página de entrada ("Já tenho conta"). Clica no botão
+      // (no máximo a cada 20 s e 3 vezes em 15 min) e volta a procurar o formulário logo.
+      opens = opens.filter((t) => now - t < TRY_WINDOW_MS);
+      if (opens.length < MAX_TRIES && (manual || !opens.length || now - opens[opens.length - 1] > 20000)) {
+        for (const f of list) {
+          let r = '';
+          try { r = await run(f, cfgOf(s, 'opener')); } catch (_) { continue; }
+          if (r === 'clicado') {
+            opens.push(now);
+            onStatus('Login: abrindo a tela de entrar…');
+            fastUntil = Date.now() + FAST_FOR_MS; // procura o formulário a cada 2 s
+            return;
+          }
+        }
+      }
       if (manual) onStatus('Login: não achei o formulário nesta página');
     } catch (_) {
       /* página trocou no meio */
@@ -185,9 +222,9 @@ function attach(wc, getSite, onStatus) {
 
   return {
     // Usuário mudou a senha: zera as tentativas e a pausa.
-    reset() { tries = []; pausedUntil = 0; kick(); },
+    reset() { tries = []; opens = []; pausedUntil = 0; kick(); },
     // Botão "Entrar agora".
-    now() { tries = []; pausedUntil = 0; return attempt(true); },
+    now() { tries = []; opens = []; pausedUntil = 0; return attempt(true); },
     // Reconexão/assistente recarregou a conta: procura a tela de login de novo.
     kick
   };

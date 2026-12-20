@@ -81,6 +81,7 @@ Vários jogos e contas lado a lado, cada conta com **login e cookies isolados**,
     depois a cada 10 s, então também entra de novo se o jogo deslogar no meio.
   - Procura na página e dentro de iframes, só no site do próprio jogo (ou no domínio de login de "Avançado").
   - Login em duas etapas (e-mail → Continuar → senha) também funciona.
+  - Página de entrada antes do login (ex.: "Já tenho conta"): o app clica no botão e depois preenche. Reconhece "Já tenho conta", "Fazer login", "Entrar na conta", "Sign in", "Log in", "Iniciar sesión"… ("Entrar" sozinho não, porque o jogo tem botões "Entrar" na dungeon, guilda etc.). Se o seu jogo usar outro texto, escreva-o em "Se o login não funcionar → Botão que abre o login".
   - Confere se deu certo (a tela de login some: "Login feito ✓"). 3 tentativas sem sucesso: pausa por 15 min,
     para não bloquear a conta, e o status da conta mostra "🔑 Login automático pausado".
   - "Entrar agora" testa na hora. Em "Avançado" dá para indicar os campos se o site for diferente.
