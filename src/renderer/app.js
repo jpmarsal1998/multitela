@@ -136,8 +136,12 @@ async function gameMenu(game) {
     { id: 'add', label: 'Nova conta deste jogo' },
     { id: 'rename', label: 'Renomear jogo…' },
     { type: 'separator' },
-    { id: anyRunning ? 'sleep' : 'wake', label: anyRunning ? 'Todas deste jogo em espera' : 'Abrir todas deste jogo' }
+    { id: anyRunning ? 'sleep' : 'wake', label: anyRunning ? 'Todas deste jogo em espera' : 'Abrir todas deste jogo' },
+    { type: 'separator' },
+    { id: 'keepOn', label: 'Manter ativo (anti-AFK) em todas deste jogo' },
+    { id: 'keepOff', label: 'Desligar anti-AFK em todas deste jogo', enabled: sites.some((s) => s.keepAlive && s.keepAlive.on) }
   ]);
+  if (r === 'keepOn' || r === 'keepOff') cmd('keepAliveGame', { game, on: r === 'keepOn' });
   if (r === 'add') cmd('addAccount', { game });
   if (r === 'rename') { await cmd('viewGame', { value: game }); showPage('list'); renameGame(); }
   if (r === 'sleep' || r === 'wake') for (const s of sites) if (s.running === (r === 'sleep')) await cmd('standby', { id: s.id });
@@ -174,6 +178,7 @@ function renderItem(s) {
   if (sl.warn) kids.push(el('em', 'pill warn', sl.warn));
   else kids.push(el('span', null, sl.text));
   if (s.light && s.running && !sl.warn) kids.push(el('em', 'pill leve', 'leve'));
+  if (s.keepAlive && s.keepAlive.on && s.running && !sl.warn) kids.push(Object.assign(el('em', 'pill keep', 'ativo'), { title: s.keepInfo || 'Manter ativo (anti-AFK) ligado' }));
   if (s.proxy.type !== 'none') {
     const ip = /^IP: (.+)/.exec(s.ip || '');
     kids.push(el('em', 'pill ip', ip ? 'IP ' + ip[1].replace(/\.\d+\.\d+$/, '.x') : 'proxy'));
@@ -374,6 +379,7 @@ function fillForm(box, s) {
   q('.siteFpsCustom').value = s.fpsCustom || '';
   q('.siteFpsCustom').hidden = s.fps !== 'custom';
   siteFpsHint(box, s.fps, s.fpsCustom);
+  fillKeep(box, s);
   q('.lAuto').checked = s.login.auto;
   q('.lUser').value = s.login.user;
   q('.lPass').value = s.login.pass || '';
@@ -426,6 +432,7 @@ function renderEditor() {
   ed.querySelector('.showBtn').textContent = s.active ? 'Tirar da tela' : 'Pôr na tela';
   ed.querySelector('.edip').textContent = s.ip || '';
   ed.querySelector('.lStatus').textContent = s.loginStatus || (s.login.hasPass ? (s.login.auto ? 'Senha salva. Entra sozinho quando a tela de login aparecer.' : 'Senha salva.') : '');
+  fillKeep(ed, s);
 }
 $('editor').querySelector('.pType').addEventListener('change', () => updateProxyFields($('editor')));
 $('editor').querySelector('.siteFps').addEventListener('change', (e) => {
@@ -434,6 +441,26 @@ $('editor').querySelector('.siteFps').addEventListener('change', (e) => {
   siteFpsHint(ed, e.target.value, ed.querySelector('.siteFpsCustom').value);
   cmd('siteFps', { id: ed.dataset.id, value: e.target.value, custom: ed.querySelector('.siteFpsCustom').value || 60 });
 });
+// ---------- Manter ativo (anti-AFK) ----------
+function fillKeep(box, s) {
+  const k = s.keepAlive || { on: false, every: 5, mode: 'mouse', key: 'Shift' };
+  const q = (c) => box.querySelector(c);
+  q('.keepOn').checked = k.on;
+  q('.keepEvery').value = String(k.every);
+  q('.keepMode').value = k.mode;
+  q('.keepKey').value = k.key;
+  q('.keepKeyF').hidden = k.mode === 'mouse';
+  for (const c of ['.keepEvery', '.keepMode', '.keepKey']) q(c).disabled = !k.on;
+  q('.keepInfo').textContent = !k.on ? 'Desligado. Quando ligado, só age se ninguém mexer na conta pelo tempo escolhido.'
+    : !s.running ? 'Ligado, mas a conta está em espera.'
+    : s.keepInfo || `Ligado: depois de ${k.every} min sem ninguém mexer, ${k.mode === 'key' ? 'aperta ' + k.key : k.mode === 'both' ? 'mexe o mouse e aperta ' + k.key : 'mexe o mouse'} dentro do jogo.`;
+}
+for (const c of ['.keepOn', '.keepEvery', '.keepMode', '.keepKey']) {
+  $('editor').querySelector(c).addEventListener('change', async () => {
+    const ed = $('editor'), q = (x) => ed.querySelector(x);
+    await cmd('keepAlive', { id: ed.dataset.id, on: q('.keepOn').checked, every: Number(q('.keepEvery').value), mode: q('.keepMode').value, key: q('.keepKey').value });
+  });
+}
 $('editor').querySelector('.siteFpsCustom').addEventListener('change', (e) => cmd('siteFps', { id: $('editor').dataset.id, value: 'custom', custom: e.target.value }));
 // Enter em qualquer campo do editor salva.
 $('editor').addEventListener('keydown', (e) => {
@@ -779,6 +806,7 @@ function accountMenuItems(s) {
     { type: 'separator' },
     { id: 'light', label: 'Modo leve', type: 'checkbox', checked: !!s.light },
     { id: 'mute', label: 'Sem som', type: 'checkbox', checked: !!s.muted },
+    { id: 'keep', label: 'Manter ativo (anti-AFK)', type: 'checkbox', checked: !!(s.keepAlive && s.keepAlive.on) },
     { type: 'separator' },
     { id: 'edit', label: 'Editar conta…' },
     { id: 'editLogin', label: 'Login automático…' },
@@ -801,6 +829,7 @@ async function openMenu(id) {
   if (r === 'editLogin') return openEditor(id, 'login');
   if (r === 'editProxy') return openEditor(id, 'proxy');
   if (r === 'testIp') { openEditor(id, 'proxy'); return cmd('testIp', { id }); }
+  if (r === 'keep') return cmd('keepAlive', { id, on: !(s.keepAlive && s.keepAlive.on) });
   return runAction(r, id, null);
 }
 

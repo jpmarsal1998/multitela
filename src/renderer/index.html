@@ -193,6 +193,31 @@
             <label class="field"><span>&nbsp;</span><input class="siteFpsCustom" type="number" min="10" max="1000" placeholder="FPS" hidden></label>
           </div>
           <p class="hint siteFpsInfo"></p>
+          <div class="keepBox">
+            <label class="check" title="Se ninguém mexer nesta conta por X minutos, o app mexe o mouse (ou aperta uma tecla) dentro do jogo para ele não te desconectar por inatividade. Não mexe no seu mouse.">
+              <input type="checkbox" class="keepOn"> Manter ativo (anti-AFK)</label>
+            <div class="row">
+              <label class="field">A cada
+                <select class="keepEvery">
+                  <option value="1">1 min</option><option value="2">2 min</option><option value="3">3 min</option>
+                  <option value="5">5 min</option><option value="10">10 min</option><option value="15">15 min</option>
+                </select></label>
+              <label class="field">Fazer
+                <select class="keepMode">
+                  <option value="mouse">Mouse</option>
+                  <option value="key">Tecla</option>
+                  <option value="both">Os dois</option>
+                </select></label>
+              <label class="field keepKeyF">Tecla
+                <select class="keepKey">
+                  <option>Shift</option><option value="Space">Espaço</option>
+                  <option value="Up">↑</option><option value="Down">↓</option><option value="Left">←</option><option value="Right">→</option>
+                  <option>W</option><option>A</option><option>S</option><option>D</option>
+                </select></label>
+            </div>
+            <p class="hint keepInfo"></p>
+            <p class="hint keepWarn">⚠️ Alguns jogos proíbem anti-AFK nas regras. Use por sua conta e risco.</p>
+          </div>
           <div class="row">
             <button data-act="feature" title="Usar como tela grande no layout Destaque">Destacar</button>
             <button data-act="duplicate" title="Nova conta com os mesmos ajustes (login separado)">Duplicar</button>

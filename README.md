@@ -87,6 +87,11 @@ Vários jogos e contas lado a lado, cada conta com **login e cookies isolados**,
   - "Entrar agora" testa na hora. Em "Avançado" dá para indicar os campos se o site for diferente.
   - A senha aparece no campo e fica guardada no PC.
   - Não funciona em login desenhado dentro do jogo (canvas) nem com captcha.
+- **Manter ativo (anti-AFK)** (1.13.4), em Avançado ou no ⋯ da conta: se ninguém mexer na conta por 1–15 min,
+  o app mexe o mouse dentro do jogo (ou aperta uma tecla: Shift, Espaço, setas, WASD), para o jogo não
+  desconectar por inatividade. Não mexe no seu mouse e nunca clica. Se você mexer na conta, o tempo recomeça.
+  Botão direito no ícone do jogo → "Manter ativo em todas deste jogo". A lista mostra "ativo" e a hora do
+  último movimento. Desligado por padrão. ⚠️ Alguns jogos proíbem anti-AFK nas regras: use por sua conta e risco.
 - **Abrir sozinha quando o MultiTela iniciar**: desmarcado = a conta começa em espera.
 - Aba Tela: **Iniciar com o Windows** (e, se quiser, já escondido na bandeja).
 

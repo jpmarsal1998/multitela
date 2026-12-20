@@ -183,6 +183,20 @@ function cleanLogin(l) {
   };
 }
 
+// Manter ativo (anti-AFK): a cada X minutos sem ninguém mexer na conta, manda um movimento
+// de mouse e/ou uma tecla para dentro do jogo. Não mexe no mouse do Windows.
+const KEEP_KEYS = ['Shift', 'Space', 'Up', 'Down', 'Left', 'Right', 'W', 'A', 'S', 'D'];
+const KEEP_EVERY = [1, 2, 3, 5, 10, 15];
+function cleanKeep(k) {
+  k = k && typeof k === 'object' ? k : {};
+  return {
+    on: !!k.on,
+    every: KEEP_EVERY.includes(Number(k.every)) ? Number(k.every) : 5, // minutos
+    mode: ['mouse', 'key', 'both'].includes(k.mode) ? k.mode : 'mouse',
+    key: KEEP_KEYS.includes(k.key) ? k.key : 'Shift'
+  };
+}
+
 function cleanIcons(o) {
   const out = {};
   if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) {
@@ -260,6 +274,7 @@ function loadState() {
       light: !!s.light,                  // modo leve: só textos/números, 5 FPS
       fps: siteFpsChoice(s.fps), // '' = igual ao geral
       fpsCustom: clampFps(s.fpsCustom || 75),
+      keepAlive: cleanKeep(s.keepAlive),
       winBounds: s.winBounds || null
     }))
   };
@@ -790,6 +805,8 @@ function createView(s) {
   // Botão direito no jogo: destaca esta tela (de novo = volta). Se o jogo usa o
   // botão direito para algo, ele bloqueia o menu e nada muda.
   wc.on('context-menu', () => { if (state.rightClickFocus) focusToggle(s.id); });
+  // Qualquer clique, tecla, roda ou movimento na conta: o anti-AFK espera de novo.
+  wc.on('input-event', () => { lastInput[s.id] = Date.now(); });
   wc.on('before-input-event', (e, input) => {
     if (input.type !== 'keyDown') return;
     if (input.key === 'Escape' && soloId) { soloId = null; syncViews(); return; }
@@ -823,6 +840,47 @@ function createView(s) {
 // ~0,9 s depois do anterior. Todos carregando ao mesmo tempo travavam o PC no começo.
 // Uma conta sozinha abre na hora.
 let loadSlot = 0;
+// ---------- Manter ativo (anti-AFK) ----------
+const lastInput = {}; // id -> última vez que alguém (você ou o anti-AFK) mexeu na conta
+const keepInfo = {};  // id -> "Ativo: último movimento às 14:32"
+const KEEP_CODES = { Shift: 'Shift', Space: 'Space', Up: 'Up', Down: 'Down', Left: 'Left', Right: 'Right', W: 'W', A: 'A', S: 'S', D: 'D' };
+function nudge(s, view) {
+  const wc = view.webContents;
+  const k = s.keepAlive;
+  const b = view.getBounds();
+  // Centro da tela do jogo (em pixels da página). Só move: nunca clica.
+  const z = s.zoom || 1;
+  const cx = Math.round((b.width || 800) / 2 / z), cy = Math.round((b.height || 600) / 2 / z);
+  const dx = 6 + Math.round(Math.random() * 10), dy = 4 + Math.round(Math.random() * 8);
+  if (k.mode !== 'key') {
+    wc.sendInputEvent({ type: 'mouseMove', x: cx, y: cy });
+    setTimeout(() => { if (!wc.isDestroyed()) wc.sendInputEvent({ type: 'mouseMove', x: cx + dx, y: cy + dy }); }, 150);
+    setTimeout(() => { if (!wc.isDestroyed()) wc.sendInputEvent({ type: 'mouseMove', x: cx, y: cy }); }, 300);
+  }
+  if (k.mode !== 'mouse') {
+    const code = KEEP_CODES[k.key] || 'Shift';
+    wc.sendInputEvent({ type: 'keyDown', keyCode: code });
+    setTimeout(() => { if (!wc.isDestroyed()) wc.sendInputEvent({ type: 'keyUp', keyCode: code }); }, 90);
+  }
+}
+setInterval(() => {
+  if (!state) return;
+  const now = Date.now();
+  for (const s of state.sites) {
+    const k = s.keepAlive;
+    if (!k || !k.on) continue;
+    const v = views.get(s.id);
+    if (!v || v.webContents.isDestroyed() || v.webContents.isLoadingMainFrame() || v.webContents.isCrashed()) continue;
+    if (!lastInput[s.id]) lastInput[s.id] = now;
+    if (now - lastInput[s.id] < k.every * 60000) continue;
+    try { nudge(s, v); } catch (_) { continue; }
+    lastInput[s.id] = now;
+    const t = new Date(now).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    keepInfo[s.id] = `Manter ativo: último ${k.mode === 'key' ? 'toque de tecla' : k.mode === 'both' ? 'movimento e tecla' : 'movimento'} às ${t}`;
+    sendState();
+  }
+}, 15000);
+
 function staggeredLoad(wc, url) {
   const now = Date.now();
   const at = Math.max(now, loadSlot);
@@ -1116,7 +1174,7 @@ function publicState() {
       // App pessoal: a senha do proxy aparece preenchida no editor (no disco continua criptografada).
       proxy: { ...s.proxy, pass: decrypt(s.proxy.pass), hasPass: !!s.proxy.pass },
       login: { ...s.login, pass: decrypt(s.login.pass), hasPass: !!s.login.pass },
-      ip: lastIp[s.id] || '', reconnect: reconnect[s.id]?.label || '', watch: watchLabel(s.id), loginStatus: loginStatus[s.id] || ''
+      ip: lastIp[s.id] || '', reconnect: reconnect[s.id]?.label || '', watch: watchLabel(s.id), loginStatus: loginStatus[s.id] || '', keepInfo: keepInfo[s.id] || ''
     })),
     soloId,
     diagOpen: !!(diagWin && !diagWin.isDestroyed()),
@@ -1344,7 +1402,7 @@ const commands = {
     for (let i = state.sites.length - 1; i >= 0; i--) if (state.sites[i].game === g) { at = i + 1; break; }
     state.sites.splice(at, 0, {
       id, name: String(name || '').trim() || String(count + 1), game: g, url: u, active: true, running: true, minimized: false,
-      muted: false, zoom: 1, autoFit: false, proxy: cleanProxy(), watchText: '', login: cleanLogin(), autoStart: true, light: false, winBounds: null
+      muted: false, zoom: 1, autoFit: false, proxy: cleanProxy(), watchText: '', login: cleanLogin(), autoStart: true, light: false, keepAlive: cleanKeep(), winBounds: null
     });
   },
   addAccount({ game }) {
@@ -1513,6 +1571,16 @@ const commands = {
   joinFrames() { state.joinFrames = !state.joinFrames; },
   hiddenFps({ value }) { const n = Number(value); if (value === 'leve') state.hiddenFps = 'leve'; else if ([0, 10, 30, 60].includes(n)) state.hiddenFps = n; broadcastFps(); },
   fpsLock() { state.fpsLock = !state.fpsLock; broadcastFps(); },
+  keepAlive({ id, on, every, mode, key }) {
+    const s = site(id); if (!s) return;
+    const k = s.keepAlive || cleanKeep();
+    s.keepAlive = cleanKeep({ on: on != null ? on : k.on, every: every ?? k.every, mode: mode ?? k.mode, key: key ?? k.key });
+    if (s.keepAlive.on && !k.on) lastInput[s.id] = Date.now(); // primeira ação depois de X min
+    if (!s.keepAlive.on) delete keepInfo[s.id];
+  },
+  keepAliveGame({ game, on }) {
+    for (const s of state.sites) if (s.game === String(game)) commands.keepAlive({ id: s.id, on: !!on });
+  },
   siteFps({ id, value, custom }) {
     const s = site(id); if (!s) return;
     s.fps = siteFpsChoice(value);

@@ -121,6 +121,9 @@ ul[hidden] { display: none; }
 .pill.warn { background: #3a2c10; color: var(--warn); }
 .pill.ip { background: #1d2540; color: #8fb0ff; flex: none; max-width: none; }
 .pill.leve { background: #173322; color: #8fd6a6; flex: none; max-width: none; }
+.pill.keep { background: #2a2540; color: #c3b5ff; flex: none; max-width: none; }
+.keepBox { margin: 10px 0; padding: 10px; border: 1px solid var(--line, #2a2d36); border-radius: 8px; }
+.keepBox .keepWarn { opacity: .75; }
 .acts { display: flex; gap: 2px; opacity: 0; }
 .item:hover .acts, .item.sel .acts { opacity: 1; }
 .emptyMsg { color: var(--mute); font-size: 12.5px; text-align: center; padding: 24px 12px; line-height: 1.5; }
@@ -231,3 +234,6 @@ h3 { font-size: 11px; color: var(--mute); text-transform: uppercase; letter-spac
 .authCard { width: 340px; display: flex; flex-direction: column; gap: 10px; padding: 28px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); }
 .authBrand { font-size: 22px; font-weight: 800; background: linear-gradient(135deg, var(--acc2), #3fb6ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .authError { color: var(--bad); font-size: 12px; min-height: 16px; }
+.keepBox .row { flex-wrap: wrap; }
+.keepBox .field { flex: 1 1 90px; min-width: 0; }
+.keepBox select { width: 100%; }
