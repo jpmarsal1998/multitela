@@ -237,3 +237,10 @@ h3 { font-size: 11px; color: var(--mute); text-transform: uppercase; letter-spac
 .keepBox .row { flex-wrap: wrap; }
 .keepBox .field { flex: 1 1 90px; min-width: 0; }
 .keepBox select { width: 100%; }
+.remoteBox { margin: 6px 0 4px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; }
+.remoteBox img { display: block; width: 180px; height: 180px; margin: 2px auto 8px; border-radius: 8px; background: #fff; }
+.remoteLinks { list-style: none; margin: 6px 0; padding: 0; }
+.remoteLinks li { display: flex; flex-direction: column; padding: 4px 0; font-size: 12px; }
+.remoteLinks b { font-size: 11px; color: var(--muted, #8b93a7); font-weight: 600; }
+.remoteLinks span { user-select: all; font-family: ui-monospace, Consolas, monospace; }
+.sbPhone { cursor: pointer; color: #c3b5ff; }

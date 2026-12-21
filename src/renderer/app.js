@@ -273,6 +273,7 @@ const COMMANDS = [
   { label: 'Adicionar conta', run: () => showPage('add'), keys: 'nova adicionar conta jogo' },
   { label: 'Configurações', run: () => showPage('settings'), keys: 'config opcoes fps' },
   { label: 'Janela de desempenho (FPS, CPU, memória)', run: () => cmd('diagWindow'), keys: 'desempenho diagnostico fps cpu lag monitor' },
+  { label: 'Acesso pelo celular (QR)', run: () => { showPage('settings'); setTimeout(() => $('remoteOn').scrollIntoView({ block: 'start' }), 50); }, keys: 'celular android telefone remoto qr acesso' },
   { label: 'Avisos do assistente', run: () => showPage('alerts'), keys: 'avisos notificacoes assistente' },
   { label: 'Layout: Grade', run: () => cmd('layout', { value: 'grade' }), keys: 'layout grade' },
   { label: 'Layout: Destaque', run: () => cmd('layout', { value: 'destaque' }), keys: 'layout destaque' },
@@ -493,8 +494,39 @@ document.querySelector('.presets').addEventListener('click', (e) => {
   if (b) applyPreset(b.dataset.preset);
 });
 
+function renderRemote() {
+  const r = state.remote || {};
+  $('remoteOn').checked = !!r.on;
+  $('remoteBox').hidden = !r.on;
+  if (!r.on) return;
+  if (document.activeElement !== $('remotePort')) $('remotePort').value = r.port;
+  const qr = $('remoteQr');
+  if (r.qr && qr.getAttribute('src') !== r.qr) qr.src = r.qr;
+  qr.hidden = !r.qr;
+  $('remoteLinks').replaceChildren(...(r.links || []).map((l) => {
+    const li = document.createElement('li');
+    li.append(el('b', null, l.kind === 'tailscale' ? 'Fora de casa (Tailscale)' : 'Mesma Wi-Fi'), el('span', null, l.url));
+    return li;
+  }));
+  $('remoteHow').textContent = r.error ? r.error
+    : !r.running ? 'Ligando…'
+    : !(r.links || []).length ? 'Não achei uma rede local neste PC. Conecte o PC ao roteador (cabo ou Wi-Fi).'
+    : 'Na mesma Wi-Fi do PC, aponte a câmera do celular para o QR. Depois, no navegador do celular: ⋮ → "Adicionar à tela inicial".';
+  const s = state.sites.find((x) => x.id === r.watching);
+  $('remoteStatus').textContent = r.connected ? `📱 ${r.device} conectado${s ? ' · vendo ' + s.name : ''}` : 'Nenhum celular conectado.';
+}
+$('sbPhone').addEventListener('click', () => showPage('settings'));
+$('remoteOn').addEventListener('change', (e) => cmd('remoteOn', { on: e.target.checked }));
+$('remotePort').addEventListener('change', (e) => cmd('remotePort', { port: Number(e.target.value) }));
+$('remoteNew').addEventListener('click', () => cmd('remoteNewCode'));
+$('remoteCopy').addEventListener('click', () => {
+  const l = (state.remote.links || [])[0];
+  if (l) { navigator.clipboard.writeText(l.link).catch(() => {}); toast('Link copiado. Mande para o seu celular (só para você: tem o código de acesso).'); }
+});
+
 function renderSettings() {
   const act = document.activeElement;
+  renderRemote();
   for (const b of document.querySelectorAll('.presets button')) b.classList.toggle('on', b.dataset.preset === presetNow());
   $('rightClickFocus').checked = state.rightClickFocus;
   $('zoomFull').checked = !!state.zoomFull;
@@ -628,6 +660,9 @@ function renderStatusbar() {
   $('sbCount').style.color = open ? 'var(--ok)' : '';
   const px = state.sites.filter((s) => s.proxy.type !== 'none').length;
   $('sbProxy').textContent = px ? `${px} com proxy` : '';
+  const rm = state.remote || {};
+  const rs = rm.connected ? state.sites.find((x) => x.id === rm.watching) : null;
+  $('sbPhone').textContent = rm.on && rm.connected ? `📱 ${rm.device}${rs ? ' · ' + rs.name : ''}` : '';
   const w = state.sites.filter((s) => warnOf(s)).length;
   $('sbWarn').hidden = !w;
   $('sbWarn').textContent = `⚠ ${w} aviso${w === 1 ? '' : 's'}`;

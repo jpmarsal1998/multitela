@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0d0f14">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="referrer" content="no-referrer">
+<title>MultiTela</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="stage"><div id="cam"><canvas id="screen" width="16" height="9"></canvas></div></div>
+
+<header id="top">
+  <button id="pick" class="pick"><i id="dot" class="dot"></i><span id="title">MultiTela</span><b>▾</b></button>
+  <span id="net" class="net"></span>
+</header>
+
+<div id="warn" class="warn" hidden><span id="warnText"></span><button data-cmd="reload">Recarregar</button></div>
+
+<nav id="bar">
+  <button data-act="keyboard" title="Teclado">⌨<small>Teclado</small></button>
+  <button data-act="right" title="O próximo toque é com o botão direito">◐<small>Direito</small></button>
+  <button data-cmd="reload" title="Recarregar a conta">↻<small>Recarregar</small></button>
+  <button data-cmd="solo" title="Ampliar esta conta na tela do PC: imagem mais nítida">⤢<small>Nitidez</small></button>
+  <button data-act="more" title="Mais">⋯<small>Mais</small></button>
+</nav>
+
+<input id="kbd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Teclado">
+
+<section id="sheet" class="sheet" hidden>
+  <div class="grab"></div>
+  <h2>Contas no PC <small id="pcName"></small></h2>
+  <ul id="list"></ul>
+</section>
+
+<section id="more" class="sheet" hidden>
+  <div class="grab"></div>
+  <h2>Opções</h2>
+  <div class="opt"><span>Qualidade da imagem</span>
+    <div class="seg" id="quality">
+      <button data-q="eco">Econômica</button><button data-q="normal">Normal</button><button data-q="hd">Nítida</button>
+    </div>
+  </div>
+  <label class="opt chk"><input type="checkbox" id="optKeep"> Manter ativo (anti-AFK) nesta conta</label>
+  <label class="opt chk"><input type="checkbox" id="optMute"> Sem som no PC</label>
+  <label class="opt chk"><input type="checkbox" id="optVibe" checked> Vibrar se a conta cair</label>
+  <div class="row">
+    <button id="fullBtn">Tela cheia</button>
+    <button data-cmd="standby" id="standbyBtn">Pôr em espera</button>
+  </div>
+  <p class="hint">Um dedo: clica e arrasta. Dois dedos: pinça para dar zoom e arrastar; sem zoom, dois dedos rolam a página. Com o celular bloqueado não chega imagem nem gasta internet.</p>
+</section>
+
+<div id="cover" class="cover"><div class="box">
+  <img src="icon-192.png" alt="">
+  <h1 id="coverTitle">Conectando ao PC…</h1>
+  <p id="coverText">O MultiTela precisa estar aberto no PC.</p>
+  <button id="coverBtn" hidden>Escolher conta</button>
+</div></div>
+
+<script src="app.js"></script>
+</body>
+</html>

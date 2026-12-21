@@ -29,6 +29,7 @@ if (EDITION && EDITION.id) {
 const updater = require('./updater');
 const autologin = require('./autologin');
 const auth = require('./auth');
+const remote = require('./remote');
 
 const DISABLED_FEATURES = [
   'BackForwardCache',               // não guarda páginas antigas na memória
@@ -197,6 +198,33 @@ function cleanKeep(k) {
   };
 }
 
+function cleanRemote(r) {
+  r = r && typeof r === 'object' ? r : {};
+  const port = Number(r.port);
+  return {
+    on: !!r.on,
+    port: Number.isInteger(port) && port >= 1024 && port <= 65535 ? port : 8787,
+    token: typeof r.token === 'string' && /^[\w-]{20,64}$/.test(r.token) ? r.token : remote.newToken()
+  };
+}
+// QR do endereço para o celular (gerado só quando o endereço muda).
+let remoteQr = { url: '', data: '' };
+function remoteLink(st) {
+  const a = st.addresses.find((x) => x.kind === 'lan') || st.addresses[0];
+  return a ? `${a.url}/#${state.remote.token}` : '';
+}
+function remotePublic() {
+  const st = remote.status();
+  const links = st.addresses.map((a) => ({ ...a, link: `${a.url}/#${state.remote.token}` }));
+  const link = remoteLink(st);
+  if (link && remoteQr.url !== link) {
+    remoteQr = { url: link, data: '' };
+    require('qrcode').toDataURL(link, { margin: 1, width: 240, color: { dark: '#0d0f14', light: '#ffffff' } })
+      .then((d) => { if (remoteQr.url === link) { remoteQr.data = d; sendState(); } }).catch(() => {});
+  }
+  return { on: state.remote.on, port: state.remote.port, ...st, links, qr: link && remoteQr.url === link ? remoteQr.data : '' };
+}
+
 function cleanIcons(o) {
   const out = {};
   if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) {
@@ -245,6 +273,7 @@ function loadState() {
     fpsCustom: clampFps(data.fpsCustom || 75),
     fpsLock: !!data.fpsLock,            // fixar: exato, sem depender do monitor
     manyCap: data.manyCap !== false,
+    remote: cleanRemote(data.remote),     // acesso pelo celular
     joinFrames: data.joinFrames !== false, // anúncios/iframes no processo do jogo (precisa reiniciar)    // Automático com 2 telas ou mais: no máximo 60 FPS
     hiddenFps: data.hiddenFps === 'leve' ? 'leve' : [0, 10, 30, 60].includes(Number(data.hiddenFps)) ? Number(data.hiddenFps) : 'leve', // jogos escondidos ('leve' = modo leve, 0 = igual)
     monitorHz: Number(data.monitorHz) || 60,
@@ -849,8 +878,7 @@ function nudge(s, view) {
   const k = s.keepAlive;
   const b = view.getBounds();
   // Centro da tela do jogo (em pixels da página). Só move: nunca clica.
-  const z = s.zoom || 1;
-  const cx = Math.round((b.width || 800) / 2 / z), cy = Math.round((b.height || 600) / 2 / z);
+  const cx = Math.round((b.width || 800) / 2), cy = Math.round((b.height || 600) / 2);
   const dx = 6 + Math.round(Math.random() * 10), dy = 4 + Math.round(Math.random() * 8);
   if (k.mode !== 'key') {
     wc.sendInputEvent({ type: 'mouseMove', x: cx, y: cy });
@@ -1177,6 +1205,7 @@ function publicState() {
       ip: lastIp[s.id] || '', reconnect: reconnect[s.id]?.label || '', watch: watchLabel(s.id), loginStatus: loginStatus[s.id] || '', keepInfo: keepInfo[s.id] || ''
     })),
     soloId,
+    remote: remotePublic(),
     diagOpen: !!(diagWin && !diagWin.isDestroyed()),
     edition: EDITION ? APP_TITLE : '',
     auth: auth.state(),
@@ -1192,6 +1221,7 @@ function sendState() {
   if (!win) return;
   const st = publicState();
   win.webContents.send('state', st);
+  remote.stateChanged();
   if (diagWin && !diagWin.isDestroyed()) diagWin.webContents.send('state', st);
 }
 
@@ -1581,6 +1611,16 @@ const commands = {
   keepAliveGame({ game, on }) {
     for (const s of state.sites) if (s.game === String(game)) commands.keepAlive({ id: s.id, on: !!on });
   },
+  remoteOn({ on }) { state.remote.on = !!on; remote.apply(); },
+  remotePort({ port }) {
+    const p = Number(port);
+    if (Number.isInteger(p) && p >= 1024 && p <= 65535) { state.remote.port = p; remote.apply(); }
+  },
+  remoteNewCode() {
+    // Código novo: o aparelho conectado cai e precisa ler o QR de novo.
+    state.remote.token = remote.newToken();
+    remote.stop(); remote.apply();
+  },
   siteFps({ id, value, custom }) {
     const s = site(id); if (!s) return;
     s.fps = siteFpsChoice(value);
@@ -1627,6 +1667,9 @@ function computeSeen() {
   const mainOn = win && win.isVisible() && !win.isMinimized();
   if (mainOn) for (const id of shownNow) if (views.has(id)) out.add(id);
   for (const [id, w] of childWins) if (!w.isDestroyed() && w.isVisible() && !w.isMinimized()) out.add(id);
+  // Conta aberta no celular conta como "na tela": roda no FPS normal, não no modo leve.
+  const rw = remote.watchingId();
+  if (rw && views.has(rw)) out.add(rw);
   return out;
 }
 // Chamado quando algo muda na tela: só avisa as páginas se o conjunto mudou.
@@ -1743,6 +1786,14 @@ app.whenReady().then(async () => {
     syncViews();
   });
   createWindow();
+  remote.init({
+    cfg: () => state.remote,
+    allowed: () => auth.state().ok,
+    publicState, views, site,
+    run: async (name, args) => { await commands[name](args); save(); syncViews(); sendState(); },
+    onChange: () => { refreshSeen(); sendState(); }
+  });
+  remote.apply();
   screen.on('display-metrics-changed', () => updateMonitorHz());
   screen.on('display-added', () => updateMonitorHz());
   screen.on('display-removed', () => updateMonitorHz());

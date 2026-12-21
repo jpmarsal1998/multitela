@@ -315,6 +315,22 @@
           <button id="reloadAll">Recarregar todas</button>
         </div>
 
+        <h3>Acesso pelo celular</h3>
+        <label class="check" title="O PC vira um pequeno servidor na sua rede. O celular abre uma conta pelo navegador e joga por toque. O jogo continua rodando aqui.">
+          <input type="checkbox" id="remoteOn"> Ver e jogar uma conta pelo celular</label>
+        <div id="remoteBox" class="remoteBox" hidden>
+          <img id="remoteQr" alt="QR para abrir no celular" hidden>
+          <p class="hint" id="remoteHow">Na mesma Wi-Fi do PC, aponte a câmera do celular para o QR.</p>
+          <ul id="remoteLinks" class="remoteLinks"></ul>
+          <p class="hint" id="remoteStatus"></p>
+          <div class="row">
+            <button id="remoteCopy">Copiar link</button>
+            <button id="remoteNew" title="O celular conectado sai e precisa ler o QR de novo">Trocar código</button>
+          </div>
+          <label class="field">Porta <input id="remotePort" type="number" min="1024" max="65535"></label>
+          <p class="hint">Fora de casa: instale o Tailscale (grátis) no PC e no celular com a mesma conta; aparece um segundo link aqui. Se o Windows perguntar sobre o Firewall, permita em "Redes privadas".</p>
+        </div>
+
         <h3>Sistema</h3>
         <label class="check"><input type="checkbox" id="openAtLogin"> Iniciar com o Windows</label>
         <label class="check"><input type="checkbox" id="startHidden"> …já escondido na bandeja</label>
@@ -372,6 +388,7 @@
   <footer id="statusbar">
     <span id="sbCount"></span>
     <span id="sbProxy"></span>
+    <span id="sbPhone" class="sbPhone" title="Acesso pelo celular: clique para abrir as configurações"></span>
     <button id="sbWarn" class="sbWarn" hidden></button>
     <span id="sbToast" class="toast"></span>
     <span class="grow"></span>

@@ -23,6 +23,22 @@ Vários jogos e contas lado a lado, cada conta com **login e cookies isolados**,
 - **Abertura mais leve:** ao iniciar (ou "Abrir todas"), as contas começam a carregar uma de cada vez, a cada ~1 s, em vez de todas juntas.
 - **Atalhos:** Alt+1 a 9 amplia o painel, Ctrl+Tab troca de jogo, Ctrl+K busca, Esc volta. Funcionam com o jogo em foco.
 
+## Acesso pelo celular (1.14)
+Jogue uma conta do PC pelo celular (Android ou iPhone), sem instalar nada: o jogo continua rodando no PC
+e o celular só recebe a imagem e manda os toques. Bem leve para o celular.
+- No PC: Configurações → **Acesso pelo celular** → marque "Ver e jogar uma conta pelo celular".
+  Aparece um QR. Se o Windows perguntar sobre o Firewall, permita em "Redes privadas".
+- No celular (na mesma Wi-Fi): aponte a câmera para o QR. Depois, ⋮ → "Adicionar à tela inicial" para virar um ícone.
+- **Um dedo** clica e arrasta. **Dois dedos**: pinça dá zoom; sem zoom, rolam a página. Botão **Direito** = o
+  próximo toque é com o botão direito. **Teclado** abre o teclado do celular.
+- **Nitidez** amplia a conta na tela do PC (a imagem fica mais nítida no celular).
+- Imagem só quando a tela muda: jogo parado gasta quase nada. Celular bloqueado = nenhuma imagem.
+  Qualidade Econômica/Normal/Nítida em ⋯ (no 4G começa na Econômica). Funciona com o PC minimizado ou na bandeja.
+- Mostra quando a conta cai (e vibra), com botão Recarregar; liga o anti-AFK e abre contas em espera.
+- A conta aberta no celular roda no FPS normal mesmo minimizada no PC.
+- **Fora de casa**: instale o Tailscale (grátis) no PC e no celular, mesma conta; o MultiTela mostra o segundo link.
+- Segurança: só entra quem tem o código do QR. "Trocar código" derruba quem estiver conectado. Um aparelho por vez.
+
 ## Contas por jogo (barra lateral)
 - Cole o endereço do jogo (opcional: nome do jogo e da conta) e clique **+ Adicionar conta**.
 - As contas ficam agrupadas por jogo, com "N jogando · M salvas".
