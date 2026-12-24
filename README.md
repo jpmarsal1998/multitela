@@ -23,6 +23,17 @@ Vários jogos e contas lado a lado, cada conta com **login e cookies isolados**,
 - **Abertura mais leve:** ao iniciar (ou "Abrir todas"), as contas começam a carregar uma de cada vez, a cada ~1 s, em vez de todas juntas.
 - **Atalhos:** Alt+1 a 9 amplia o painel, Ctrl+Tab troca de jogo, Ctrl+K busca, Esc volta. Funcionam com o jogo em foco.
 
+## Bot (o Claude joga por você)
+- **Configurar uma vez:** em Configurações > Bot, cole a chave da API do Claude (crie em platform.claude.com). O uso é cobrado no Claude Console, separado da assinatura do claude.ai. A chave fica criptografada pelo Windows neste PC.
+- **Em cada conta:** ✎ > aba **Bot** (ou ⋯ > Bot…). Escreva as ordens, escolha de quanto em quanto tempo e ligue. A lista embaixo mostra cada ação feita.
+- O bot joga dentro do painel já logado, com a conta aberta, minimizada ou na bandeja. Em espera ele não joga. Uma conta de cada vez, até 25 ações por rodada.
+- **Trava:** o app recusa cliques em market, comprar, vender, leilão, troca, recarga, Pix e pagamento, inclusive "Confirmar" dentro de uma janela desses assuntos. NPC de compra e venda também fica bloqueado. A trava reconhece palavras (`src/bot/trava.js`): um botão com nome inesperado pode passar, então acompanhe as primeiras rodadas. Também barra requisições com esses nomes durante a rodada, mas não o que o jogo envia por WebSocket.
+- O bot só digita números, não preenche senha e não abre outros sites.
+- **Limite de gasto por dia** (US$ 2 no início) vale para todas as contas juntas. O valor é estimado e a última chamada pode passar um pouco dele.
+- O modelo Opus 5.6 exige que a API guarde os dados por 30 dias.
+- Jogos desenhados só em canvas não funcionam: não há botões para ler nem para conferir na trava.
+- ⚠️ Confira se o jogo permite bots. Use por sua conta e risco.
+
 ## Contas por jogo (barra lateral)
 - Cole o endereço do jogo (opcional: nome do jogo e da conta) e clique **+ Adicionar conta**.
 - As contas ficam agrupadas por jogo, com "N jogando · M salvas".

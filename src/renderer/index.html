@@ -117,6 +117,7 @@
         <button data-etab="geral" class="on">Geral</button>
         <button data-etab="login">Login</button>
         <button data-etab="proxy">Proxy</button>
+        <button data-etab="bot">Bot</button>
         <button data-etab="avancado">Avançado</button>
       </nav>
       <div class="scroll pad edbody">
@@ -173,6 +174,22 @@
           </div>
           <button data-act="testIp" class="wide" title="Mostra o IP que esta conta usa">Testar IP</button>
           <p class="hint edip"></p>
+        </div>
+        <div class="etab" data-etab="bot" hidden>
+          <p class="hint">O Claude joga esta conta seguindo as suas ordens. Compra, venda e market ficam sempre bloqueados.</p>
+          <label class="check"><input type="checkbox" class="botOn"> Bot ligado</label>
+          <p class="hint botInfo" role="status"></p>
+          <label class="field">Ordens
+            <textarea class="botOrdens" maxlength="10000" placeholder="1. Coletar as recompensas diárias e offline.&#10;2. Mochila cheia: desmontar itens comuns.&#10;3. Equipar item melhor.&#10;4. Nunca resetar atributos."></textarea></label>
+          <div class="row">
+            <label class="field">Jogar a cada
+              <select class="botCada">
+                <option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hora</option>
+                <option value="120">2 horas</option><option value="240">4 horas</option>
+              </select></label>
+            <button data-act="botNow" class="botNow" title="Faz uma rodada sem esperar o horário">Jogar agora</button>
+          </div>
+          <ul class="botLog" aria-label="O que o bot fez"></ul>
         </div>
         <div class="etab" data-etab="avancado" hidden>
           <label class="field">Recarregar se aparecer o texto
@@ -300,6 +317,18 @@
             <option value="10">Recarregar após 10 min</option>
           </select>
         </label>
+
+        <h3>Bot</h3>
+        <p class="hint">Usa a API do Claude, cobrada no Claude Console (separada da assinatura do claude.ai).</p>
+        <label class="field">Chave da API<input id="botKey" type="password" autocomplete="off" spellcheck="false"></label>
+        <label class="field">Modelo
+          <select id="botModelo">
+            <option value="claude-opus-5-6">Opus 5.6 (mais capaz)</option>
+            <option value="claude-sonnet-5-6">Sonnet 5.6 (metade do preço)</option>
+            <option value="claude-haiku-5-5">Haiku 5.5 (o mais barato)</option>
+          </select></label>
+        <label class="field">Limite de gasto por dia (US$)<input id="botLimite" type="number" min="0" max="1000" step="0.5"></label>
+        <p class="hint" id="botGasto"></p>
 
         <h3>Todas as contas</h3>
         <div class="row">

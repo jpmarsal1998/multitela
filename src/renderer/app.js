@@ -380,6 +380,7 @@ function fillForm(box, s) {
   q('.siteFpsCustom').hidden = s.fps !== 'custom';
   siteFpsHint(box, s.fps, s.fpsCustom);
   fillKeep(box, s);
+  fillBot(box, s);
   q('.lAuto').checked = s.login.auto;
   q('.lUser').value = s.login.user;
   q('.lPass').value = s.login.pass || '';
@@ -433,7 +434,39 @@ function renderEditor() {
   ed.querySelector('.edip').textContent = s.ip || '';
   ed.querySelector('.lStatus').textContent = s.loginStatus || (s.login.hasPass ? (s.login.auto ? 'Senha salva. Entra sozinho quando a tela de login aparecer.' : 'Senha salva.') : '');
   fillKeep(ed, s);
+  fillBot(ed, s);
 }
+// ---------- Bot ----------
+function fillBot(box, s) {
+  const q = (c) => box.querySelector(c), b = s.bot, act = document.activeElement;
+  q('.botOn').checked = b.on;
+  if (act !== q('.botOrdens')) q('.botOrdens').value = b.ordens;
+  if (act !== q('.botCada')) q('.botCada').value = String(b.cada);
+  q('.botInfo').textContent = s.botInfo;
+  q('.botNow').disabled = !b.on;
+  const ul = q('.botLog'), k = s.id + '/' + b.log.length + '/' + (b.log.at(-1)?.quando || 0);
+  if (ul.dataset.k === k) return;
+  ul.dataset.k = k;
+  ul.replaceChildren(...b.log.slice().reverse().map((l) => {
+    const li = el('li');
+    li.append(el('time', '', new Date(l.quando).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })), l.texto);
+    return li;
+  }));
+}
+for (const c of ['.botOn', '.botOrdens', '.botCada']) {
+  $('editor').querySelector(c).addEventListener('change', () => {
+    const ed = $('editor'), q = (x) => ed.querySelector(x);
+    cmd('bot', { id: ed.dataset.id, on: q('.botOn').checked, ordens: q('.botOrdens').value, cada: Number(q('.botCada').value) });
+  });
+}
+$('botKey').addEventListener('change', async (e) => {
+  const v = e.target.value.trim();
+  if (!v) return;
+  e.target.value = '';
+  await cmd('botConfig', { chave: v });
+});
+$('botModelo').addEventListener('change', (e) => cmd('botConfig', { modelo: e.target.value }));
+$('botLimite').addEventListener('change', (e) => cmd('botConfig', { limite: Number(e.target.value) || 0 }));
 $('editor').querySelector('.pType').addEventListener('change', () => updateProxyFields($('editor')));
 $('editor').querySelector('.siteFps').addEventListener('change', (e) => {
   const ed = $('editor');
@@ -525,6 +558,10 @@ function renderSettings() {
     n < hz ? `Até ${n} FPS (economiza CPU e placa de vídeo).` :
     n === hz ? `${n} FPS, igual ao monitor.` : `${n} FPS: acima do monitor, roda sem sincronia de tela.`);
   $('restartBtn').hidden = !state.needsRestart;
+  $('botKey').placeholder = state.bot.temChave ? 'Chave salva. Cole outra para trocar' : 'sk-ant-…';
+  if (act !== $('botModelo')) $('botModelo').value = state.bot.modelo;
+  if (act !== $('botLimite')) $('botLimite').value = state.bot.limite;
+  $('botGasto').textContent = state.bot.semCofre ? 'A criptografia do Windows não está disponível: a chave não pode ser salva.' : `Gasto hoje: US$ ${state.bot.gasto.toFixed(2).replace('.', ',')} (estimado, todas as contas).`;
   $('forceGpu').checked = !!state.forceGpu;
   if (act !== $('perfMode')) $('perfMode').value = state.perfMode;
   $('startHidden').checked = state.startHidden;
@@ -811,6 +848,7 @@ function accountMenuItems(s) {
     { id: 'edit', label: 'Editar conta…' },
     { id: 'editLogin', label: 'Login automático…' },
     { id: 'editProxy', label: 'Proxy…' },
+    { id: 'editBot', label: s.bot.on ? 'Bot (ligado)…' : 'Bot…' },
     { id: 'testIp', label: 'Testar IP' },
     { id: 'duplicate', label: 'Duplicar conta' },
     { id: 'external', label: 'Abrir no navegador' },
@@ -828,6 +866,7 @@ async function openMenu(id) {
   if (r === 'edit') return openEditor(id, 'geral');
   if (r === 'editLogin') return openEditor(id, 'login');
   if (r === 'editProxy') return openEditor(id, 'proxy');
+  if (r === 'editBot') return openEditor(id, 'bot');
   if (r === 'testIp') { openEditor(id, 'proxy'); return cmd('testIp', { id }); }
   if (r === 'keep') return cmd('keepAlive', { id, on: !(s.keepAlive && s.keepAlive.on) });
   return runAction(r, id, null);
@@ -849,6 +888,7 @@ async function runAction(act, id, box) {
     case 'more': return openEditor(id);
     case 'closeEditor': return closeEditor();
     case 'loginNow': return cmd('loginNow', { id });
+    case 'botNow': return cmd('botNow', { id });
     case 'clearLoginPass':
       if (confirm(`Apagar a senha salva de "${s.name}"?`)) {
         return cmd('edit', { id, login: { ...s.login, pass: '', clearPass: true, auto: false } }).then(() => {
