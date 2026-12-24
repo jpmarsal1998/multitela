@@ -13,8 +13,8 @@ const OBJETIVOS = {
 };
 const PADRAO = ['coletar', 'missoes', 'equipar'];
 // Coisas que não voltam atrás, gastam moeda rara, falam com gente ou mexem na conta.
-const PERIGO = /\breset|\breinici|\bexclu|\bdelet|\bapagar|\bdescart|\bdestru|\bsacrific|\bdesmont|\breciclar|\bfundir|\brenasc|\bprestig|\bascen|\blogout|\bdesconect|\bsair\b|\btrocar (de )?(conta|senha|nome|classe)|\bdiamante|\bgemas?\b|\bcash\b|\bvip\b|\bpremium\b|\bassin(ar|atura)|\bdoar\b|\babandon|\bconfigura|\bdenunci|\bchat\b|\benviar\b|\bconvid|\bdesafiar jogador|\bpvp\b|\bloja\b|\bshop\b|\bexpuls/;
-const SECAO = /\b(missoes|missao|quests?|tarefas|correio|caixa de entrada|eventos?|recompensas?|diari[oa]s?|conquistas|inventario|mochila|personagem|heroi|equipamentos?|masmorras?|torre|passe|presentes?|baus?|calendario|colecao|pets?|mascotes?|treino|campanha|aventura|guilda|cla)\b/;
+const PERIGO = /\bredefin|\brenome|\bcancelar .|\bdissolver|\btransfer|\bdeixar\b|\bremover\b|\bcriar\b|\bduelo|\bwiki\b|\bdiscord\b|\binstal|\bbaixar\b|\bcompartilh|\breset|\breinici|\bexclu|\bdelet|\bapagar|\bdescart|\bdestru|\bsacrific|\bdesmont|\breciclar|\bfundir|\brenasc|\bprestig|\bascen|\blogout|\bdesconect|\bsair\b|\btrocar (de )?(conta|senha|nome|classe)|\bdiamante|\bgemas?\b|\bcash\b|\bvip\b|\bpremium\b|\bassin(ar|atura)|\bdoar\b|\babandon|\bconfigura|\bdenunci|\bchat\b|\benviar\b|\bconvid|\bdesafiar jogador|\bpvp\b|\bloja\b|\bshop\b|\bexpuls/;
+const SECAO = /\b(missoes|missao|quests?|tarefas|correio|caixa de entrada|eventos?|recompensas?|diari[oa]s?|conquistas|inventario|mochila|personagem|heroi|equipamentos?|masmorras?|torre|passe|presentes?|baus?|calendario|colecao|colecoes|exercito|expedic(ao|oes)|cacador|codex|linhagens|aventura|jornada|pets?|mascotes?|treino|campanha|guilda|cla)\b/;
 const FECHAR = /^(x|fechar|ok|okay|entendi|certo|continuar|voltar|close|toque para continuar|legal|show)$/;
 
 const chave = (s) => normalizar(s).replace(/\d+/g, '').replace(/[^\p{L} ]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);

@@ -77,3 +77,11 @@ test('piloto: reconhece o útil e foge do perigoso', () => {
   assert.ok(notaSecao({ visitas: 3, ganhos: 0, ultima: 0 }, 4 * h) > 0);
   assert.ok(notaSecao({ visitas: 3, ganhos: 3, ultima: 0 }, h) > notaSecao({ visitas: 3, ganhos: 1, ultima: 0 }, h));
 });
+
+test('piloto: nomes reais do Leveling Idle 2D', () => {
+  const o = { objetivos: ['coletar', 'missoes', 'equipar', 'evoluir', 'batalhar'], evitar: [], sempre: [] };
+  const c = (nome, x) => classificar(d({ nome, proprio: nome, modal: '', ...x }), 'https://jogo.com/', o);
+  for (const n of ['Reivindicar tudo', 'Resgatar', 'Resgatar tudo (4)', 'Coletar tudo (2)', 'Equipar melhores']) assert.equal(c(n)?.tipo, 'util', n);
+  for (const n of ['Correio', 'Expedições', 'Exército', 'Coleções', 'Recompensas Diárias']) assert.equal(c(n, { menu: true })?.tipo, 'secao', n);
+  for (const n of ['Redefinir atributos', 'Redefinir talentos', 'Renomear Personagem', 'Desafiar para duelo', 'Cancelar evento', 'Mercado', 'Loja', 'Wiki', 'Discord', 'Sair', 'Configurações', 'Instalar app']) assert.equal(c(n, { menu: true }), null, n);
+});
