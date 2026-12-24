@@ -60,3 +60,20 @@ test('roteiro: números do jogo, comparação e horários', () => {
   assert.equal(venceu(c, h(1, 10), h(2, 10)), true);
   assert.equal(venceu(c, h(2, 9), h(2, 10)), false);
 });
+
+const { classificar, notaSecao, palavras } = require('../src/bot/piloto');
+test('piloto: reconhece o útil e foge do perigoso', () => {
+  const o = { objetivos: ['coletar', 'missoes', 'equipar'], evitar: palavras('guilda'), sempre: palavras('orar, vender') };
+  const c = (nome, x) => classificar(d({ nome, proprio: nome, modal: '', ...x }), 'https://jogo.com/', o);
+  for (const n of ['Coletar tudo', 'Resgatar (3)', 'Entregar missão', 'Equipar melhor', 'Auto Equipar', 'Orar']) assert.equal(c(n)?.tipo, 'util', n);
+  for (const n of ['Evoluir', 'Equipar', 'Vender', 'Resetar atributos', 'Desmontar tudo', 'Coletar por 50 diamantes', 'Loja', 'Sair', 'Guilda', 'Chat']) assert.equal(c(n), null, n);
+  assert.equal(c('Missões')?.tipo, 'secao');
+  assert.equal(c('Ranking', { menu: true })?.tipo, 'secao');
+  assert.equal(c('OK', { modal: 'Você ganhou 10 de ouro' })?.tipo, 'fechar');
+  assert.equal(c('OK', { modal: 'Resetar atributos?' }), null);
+  assert.equal(c('X', { modal: 'Resetar atributos?' })?.tipo, 'fechar');
+  const h = 3600000;
+  assert.equal(notaSecao({ visitas: 3, ganhos: 0, ultima: 0 }, h), -1);
+  assert.ok(notaSecao({ visitas: 3, ganhos: 0, ultima: 0 }, 4 * h) > 0);
+  assert.ok(notaSecao({ visitas: 3, ganhos: 3, ultima: 0 }, h) > notaSecao({ visitas: 3, ganhos: 1, ultima: 0 }, h));
+});

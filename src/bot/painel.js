@@ -27,12 +27,17 @@ function descrever(el) {
     if (p.matches('dialog,[role=dialog],[role=alertdialog],[class*="modal" i],[class*="popup" i],[class*="dialog" i]')) contexto.push(p.innerText);
   }
   const a = el.closest('a');
+  const janela = el.closest('dialog,[role=dialog],[role=alertdialog],[class*="modal" i],[class*="popup" i],[class*="dialog" i]');
   return {
     nome: String(nome).replace(/\s+/g, ' ').slice(0, 120),
     proprio: [texto, attr(el), img ? attr(img) : ''].join(' '),
     contexto: contexto.filter((x) => typeof x === 'string' && x).join(' '),
     href: (a && typeof a.href === 'string' && a.href) || '',
     url: location.pathname + location.search + location.hash,
+    modal: janela ? (janela.innerText || '').slice(0, 2000) : '',
+    menu: !!el.closest('nav,[role=tablist],[role=navigation],[role=menu],[class*="nav" i],[class*="menu" i],[class*="sidebar" i],[class*="tabs" i],[class*="tab-" i]') || el.matches('[role=tab]'),
+    ativo: !!el.closest('[aria-current]:not([aria-current=false]),[aria-selected=true]') || /(^|[\s_-])(active|ativo|ativa|selected|selecionad[oa]|current)([\s_-]|$)/i.test(el.getAttribute('class') || ''),
+    aviso: !!el.querySelector('[class*="badge" i],[class*="notif" i],[class*="dot" i],[class*="alert" i]'),
     senha: el.type === 'password',
     campo: el.matches('input:not([type=button]):not([type=submit]):not([type=checkbox]):not([type=radio]),textarea'),
     desativado: !!el.disabled || el.getAttribute('aria-disabled') === 'true'
@@ -61,7 +66,7 @@ const LER = `(() => { const descrever = ${descrever}; const els = (${listar})();
     canvas: document.querySelectorAll('canvas').length }; })()`;
 
 // Confere de novo e age no mesmo instante: a página não tem como trocar o botão no meio.
-const agir = (i, assinatura, numero) => `(() => {
+const agir = (i, assinatura, numero, recusar) => `(() => {
   const el = (window.__mtBot || [])[${i}];
   if (!el || !el.isConnected) return 'mudou';
   const descrever = ${descrever}; const assinar = ${assinar};
@@ -75,7 +80,7 @@ const agir = (i, assinatura, numero) => `(() => {
     return 'ok';
   }
   const normalizar = ${normalizar}; const antes = window.confirm;
-  window.confirm = (m) => !new RegExp(${JSON.stringify(PROIBIDO.source)}).test(normalizar(m));
+  window.confirm = (m) => !new RegExp(${JSON.stringify(recusar)}).test(normalizar(m));
   setTimeout(() => { window.confirm = antes; }, 1500);
   el.click();
   return 'ok'; })()`;
@@ -101,7 +106,7 @@ const GRAVAR = `(() => { const descrever = ${descrever};
 function recusa(texto, final) { return Object.assign(new Error(texto), { recusa: true, final: !!final }); }
 
 class Painel {
-  constructor(wc, urlDoJogo) { this.wc = wc; this.url = urlDoJogo; this.itens = []; }
+  constructor(wc, urlDoJogo) { this.wc = wc; this.url = urlDoJogo; this.itens = []; this.recusarConfirm = PROIBIDO.source; }
 
   // Barra pedidos de compra/venda só enquanto o bot joga; com você jogando, nada muda.
   iniciar() {
@@ -144,10 +149,12 @@ class Painel {
     const it = this.itens[id];
     const motivo = motivoBloqueio(it.d, this.url);
     if (motivo) throw recusa(`bloqueado pela trava (${motivo})`, true);
-    const r = await comLimite(it.f.executeJavaScript(agir(it.i, assinar(it.d), numero), true), 10000);
+    const r = await comLimite(it.f.executeJavaScript(agir(it.i, assinar(it.d), numero, this.recusarConfirm), true), 10000);
     if (r === 'mudou') throw recusa('a tela mudou antes da ação');
     if (r === 'desativado') throw recusa(`"${it.d.nome}" está desativado agora`);
     await dormir(800);
+    // O jogo refez o botão? É sinal de que o clique valeu, mesmo com a tela igual.
+    this.refeito = await comLimite(it.f.executeJavaScript(`!(window.__mtBot || [])[${it.i}]?.isConnected`), 5000).catch(() => true);
     return it.d.nome;
   }
   clicar(id) { return this.#fazer(id, null); }

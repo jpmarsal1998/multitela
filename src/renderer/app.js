@@ -442,6 +442,15 @@ function fillBot(box, s) {
   q('.botOn').checked = b.on;
   if (act !== q('.botRoteiro') || s.botGravando) q('.botRoteiro').value = b.roteiro;
   q('.botErro').textContent = s.botErro;
+  const piloto = b.modo === 'piloto';
+  q('.botPiloto').hidden = !piloto; q('.botRot').hidden = piloto; q('.botCmds').hidden = piloto;
+  q('[data-act=modoPiloto]').classList.toggle('on', piloto); q('[data-act=modoRoteiro]').classList.toggle('on', !piloto);
+  for (const c of box.querySelectorAll('[data-obj]')) c.checked = b.objetivos.includes(c.dataset.obj);
+  if (act !== q('.botEvitar')) q('.botEvitar').value = b.evitar;
+  if (act !== q('.botSempre')) q('.botSempre').value = b.sempre;
+  const menus = Object.entries(b.mapa).filter(([k]) => k.startsWith('menu '));
+  const bons = menus.filter(([, m]) => m.ganhos).sort((x, y) => y[1].ganhos / y[1].visitas - x[1].ganhos / x[1].visitas).slice(0, 5).map(([k]) => k.slice(5));
+  q('.botAprendeu').textContent = !menus.length ? '' : `Já conhece ${menus.length} menu${menus.length > 1 ? 's' : ''}.` + (bons.length ? ` Rendem mais: ${bons.join(', ')}.` : ' Nenhum rendeu ainda.');
   q('.botGravar').textContent = s.botGravando ? 'Parar gravação' : 'Gravar meus cliques';
   q('.botGravar').classList.toggle('primary', !!s.botGravando);
   if (act !== q('.botCada')) q('.botCada').value = String(b.cada);
@@ -463,6 +472,13 @@ for (const c of ['.botOn', '.botRoteiro', '.botCada']) {
     cmd('bot', { id: ed.dataset.id, on: q('.botOn').checked, roteiro: q('.botRoteiro').value, cada: Number(q('.botCada').value) });
   });
 }
+$('editor').querySelector('.botPiloto').addEventListener('change', () => {
+  const ed = $('editor');
+  cmd('bot', {
+    id: ed.dataset.id, evitar: ed.querySelector('.botEvitar').value, sempre: ed.querySelector('.botSempre').value,
+    objetivos: [...ed.querySelectorAll('[data-obj]')].filter((c) => c.checked).map((c) => c.dataset.obj)
+  });
+});
 // Tab recua a linha (blocos do roteiro).
 $('editor').querySelector('.botRoteiro').addEventListener('keydown', (e) => {
   if (e.key !== 'Tab' || e.shiftKey || e.ctrlKey) return;
@@ -888,11 +904,13 @@ async function runAction(act, id, box) {
     case 'loginNow': return cmd('loginNow', { id });
     case 'botCopiar': {
       const n = state.sites.filter((x) => x.id !== id && x.game === s.game).length;
-      if (!confirm(`Trocar o roteiro de ${n} conta${n > 1 ? 's' : ''} de "${s.game}" pelo de "${s.name}"? Os roteiros delas serão apagados.`)) return;
+      if (!confirm(`Copiar os ajustes do bot de "${s.name}" para ${n} conta${n > 1 ? 's' : ''} de "${s.game}"? Os ajustes e roteiros delas serão trocados.`)) return;
       await cmd('botCopiar', { id });
-      return toast(`Roteiro copiado para ${n} conta${n > 1 ? 's' : ''}`, true);
+      return toast(`Ajustes copiados para ${n} conta${n > 1 ? 's' : ''}`, true);
     }
-    case 'botNow': case 'botGravar': return cmd(act, { id });
+    case 'modoPiloto': return cmd('bot', { id, modo: 'piloto' });
+    case 'modoRoteiro': return cmd('bot', { id, modo: 'roteiro' });
+    case 'botEsquecer': case 'botNow': case 'botGravar': return cmd(act, { id });
     case 'clearLoginPass':
       if (confirm(`Apagar a senha salva de "${s.name}"?`)) {
         return cmd('edit', { id, login: { ...s.login, pass: '', clearPass: true, auto: false } }).then(() => {

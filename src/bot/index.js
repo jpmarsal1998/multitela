@@ -2,6 +2,7 @@
 // Bot por conta: repete o roteiro de ações de cada conta no horário escolhido.
 const { Painel } = require('./painel');
 const { erro, executar } = require('./roteiro');
+const { pilotar, limparMapa, OBJETIVOS, PADRAO } = require('./piloto');
 
 const CADA = [1, 5, 10, 15, 30, 60, 120, 240];
 const TIQUE_MS = 3000;
@@ -10,6 +11,12 @@ function limpar(b) {
   b = b || {};
   return {
     on: !!b.on,
+    // Conta que já tinha roteiro continua com ele; as outras começam no piloto automático.
+    modo: ['piloto', 'roteiro'].includes(b.modo) ? b.modo : b.roteiro ? 'roteiro' : 'piloto',
+    objetivos: (Array.isArray(b.objetivos) ? b.objetivos : PADRAO).filter((k) => Object.hasOwn(OBJETIVOS, k)),
+    evitar: String(b.evitar || '').slice(0, 1000),
+    sempre: String(b.sempre || '').slice(0, 1000),
+    mapa: limparMapa(b.mapa), // o que o piloto aprendeu desta conta
     roteiro: String(b.roteiro || '').slice(0, 10000),
     cada: CADA.includes(Number(b.cada)) ? Number(b.cada) : 30,
     // quando cada bloco com horário rodou (os que saíram do roteiro somem depois de 40 dias)
@@ -37,8 +44,8 @@ function criar(app) {
     const wc = app.wc(s.id);
     if (!app.liberado()) return 'Esperando você entrar no MultiTela';
     if (gravacoes.has(s.id)) return 'Pausado enquanto grava';
-    if (!s.bot.roteiro.trim()) return 'Escreva ou grave um roteiro';
-    if (erro(s.bot.roteiro)) return 'Corrija o roteiro';
+    if (s.bot.modo === 'piloto') { if (!s.bot.objetivos.length && !s.bot.sempre.trim()) return 'Marque o que o piloto pode fazer'; } else if (!s.bot.roteiro.trim()) return 'Escreva ou grave um roteiro';
+    else if (erro(s.bot.roteiro)) return 'Corrija o roteiro';
     if (!s.running || !wc || wc.isDestroyed()) return 'A conta está em espera';
     if (wc.isLoadingMainFrame() || wc.isCrashed()) return 'Esperando o jogo carregar';
     return '';
@@ -57,7 +64,10 @@ function criar(app) {
         return;
       }
       p.iniciar();
-      const r = await executar(p, s.bot.roteiro, { sinal: corte.signal, marcas: new Proxy({}, { get: (_, k) => s.bot.marcas[k], set: (_, k, v) => { s.bot.marcas[k] = v; app.save(); return true; } }), log: (t) => log(id, t) });
+      const r = s.bot.modo === 'piloto' ? await pilotar(p, {
+        sinal: corte.signal, log: (t) => log(id, t), salvar: app.save, mapa: s.bot.mapa,
+        objetivos: s.bot.objetivos, evitar: s.bot.evitar, sempre: s.bot.sempre
+      }) : await executar(p, s.bot.roteiro, { sinal: corte.signal, marcas: new Proxy({}, { get: (_, k) => s.bot.marcas[k], set: (_, k, v) => { s.bot.marcas[k] = v; app.save(); return true; } }), log: (t) => log(id, t) });
       log(id, `Fim da rodada: ${r}`);
       v.erros = 0;
       v.proxima = Date.now() + s.bot.cada * 60000;

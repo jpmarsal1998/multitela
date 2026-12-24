@@ -1483,18 +1483,21 @@ const commands = {
     }
     if (reload) views.get(s.id)?.webContents.loadURL(s.url).catch(() => {});
   },
-  bot({ id, on, roteiro, cada }) {
+  bot({ id, ...novo }) {
     const s = site(id); if (!s) return;
     const antes = s.bot.on;
-    s.bot = bots.limpar({ ...s.bot, on: on ?? s.bot.on, roteiro: roteiro ?? s.bot.roteiro, cada: cada ?? s.bot.cada });
+    // Muda o objeto no lugar: a rodada em andamento continua gravando no mesmo mapa.
+    const limpo = bots.limpar({ ...s.bot, ...novo });
+    for (const k of ['on', 'modo', 'objetivos', 'evitar', 'sempre', 'roteiro', 'cada']) s.bot[k] = limpo[k];
     if (!s.bot.on) bot.parar(s.id);
     else if (!antes) bot.agora(s.id);
   },
-  // Mesmo roteiro nas outras contas do jogo. Não liga nem desliga nenhuma.
+  // Mesmos ajustes do bot nas outras contas do jogo (inclui o que o piloto aprendeu). Não liga nem desliga nenhuma.
   botCopiar({ id }) {
     const s = site(id); if (!s) return;
-    for (const x of state.sites) if (x !== s && x.game === s.game) x.bot = bots.limpar({ ...x.bot, roteiro: s.bot.roteiro, cada: s.bot.cada });
+    for (const x of state.sites) if (x !== s && x.game === s.game) x.bot = bots.limpar({ ...structuredClone(s.bot), on: x.bot.on, log: x.bot.log, marcas: x.bot.marcas });
   },
+  botEsquecer({ id }) { const s = site(id); if (s) for (const k of Object.keys(s.bot.mapa)) delete s.bot.mapa[k]; },
   botNow({ id }) { const s = site(id); if (s && s.bot.on) bot.agora(s.id); },
   async botGravar({ id }) { if (site(id)) await bot.gravar(String(id)); },
   remove({ id }) { bot.parar(id); state.sites = state.sites.filter((s) => s.id !== String(id)); closeChildWin(String(id)); },
@@ -1535,7 +1538,7 @@ const commands = {
     const copy = {
       ...s, id: nid, name: (s.name + ' (cópia)').slice(0, 40), active: true, running: true, minimized: false,
       proxy: cleanProxy(), login: cleanLogin(), winBounds: null,
-      bot: bots.limpar({ roteiro: s.bot.roteiro, cada: s.bot.cada }) // mesmo roteiro, desligado
+      bot: bots.limpar({ ...s.bot, on: false, log: [], marcas: {} }) // mesmos ajustes, desligado
     };
     state.sites.splice(state.sites.indexOf(s) + 1, 0, copy);
   },

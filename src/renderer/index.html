@@ -176,13 +176,34 @@
           <p class="hint edip"></p>
         </div>
         <div class="etab" data-etab="bot" hidden>
-          <p class="hint">Repete neste painel as ações que você escrever ou gravar. Roda só no seu PC, sem custo. Compra, venda e market ficam sempre bloqueados.</p>
+          <p class="hint">Joga neste painel sozinho. Roda só no seu PC, sem custo. Compra, venda e market ficam sempre bloqueados.</p>
           <label class="check"><input type="checkbox" class="botOn"> Bot ligado</label>
           <p class="hint botInfo" role="status"></p>
+          <nav class="seg botModo" aria-label="Modo do bot">
+            <button data-act="modoPiloto">Piloto automático</button>
+            <button data-act="modoRoteiro">Roteiro</button>
+          </nav>
+          <div class="botPiloto">
+            <p class="hint">Reconhece os botões pelo nome, passeia pelos menus e aprende quais dão resultado. O que ele pode fazer:</p>
+            <label class="check"><input type="checkbox" data-obj="coletar"> Coletar recompensas e baús grátis</label>
+            <label class="check"><input type="checkbox" data-obj="missoes"> Entregar e aceitar missões</label>
+            <label class="check"><input type="checkbox" data-obj="equipar"> Equipar o melhor (botão automático do jogo)</label>
+            <label class="check"><input type="checkbox" data-obj="evoluir"> Evoluir e treinar (gasta recursos)</label>
+            <label class="check"><input type="checkbox" data-obj="batalhar"> Batalhar e avançar fase (gasta energia)</label>
+            <details>
+              <summary>Ajustes finos (opcional)</summary>
+              <label class="field">Nunca clicar em<input class="botEvitar" maxlength="1000" placeholder="ex.: guilda, torre" spellcheck="false"></label>
+              <label class="field">Sempre clicar em<input class="botSempre" maxlength="1000" placeholder="ex.: orar, meditar" spellcheck="false"></label>
+              <button data-act="botEsquecer" class="wide">Esquecer o que aprendeu</button>
+            </details>
+            <p class="hint botAprendeu"></p>
+          </div>
+          <div class="botRot">
           <label class="field">Roteiro
             <textarea class="botRoteiro" maxlength="10000" spellcheck="false" wrap="off" placeholder="clicar &quot;Recompensas&quot;&#10;tentar clicar &quot;Coletar tudo&quot;&#10;se aparecer &quot;Mochila cheia&quot;:&#10;    clicar &quot;Desmontar&quot;&#10;clicar &quot;Fechar&quot;"></textarea></label>
           <p class="hint botErro" role="alert"></p>
           <button data-act="botGravar" class="wide botGravar" title="Clique no jogo e o app escreve o roteiro"></button>
+          </div>
           <div class="row">
             <label class="field">Repetir a cada
               <select class="botCada">
@@ -190,10 +211,10 @@
                 <option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hora</option>
                 <option value="120">2 horas</option><option value="240">4 horas</option>
               </select></label>
-            <button data-act="botNow" class="botNow" title="Roda o roteiro sem esperar o horário">Rodar agora</button>
+            <button data-act="botNow" class="botNow" title="Faz uma rodada sem esperar o horário">Rodar agora</button>
           </div>
-          <button data-act="botCopiar" class="wide botCopiar">Copiar roteiro para as outras contas deste jogo</button>
-          <details>
+          <button data-act="botCopiar" class="wide botCopiar">Copiar ajustes para as outras contas deste jogo</button>
+          <details class="botCmds">
             <summary>Comandos</summary>
             <pre class="botAjuda">clicar "Nome do botão"
 clicar "Coletar" 2        (o segundo igual)

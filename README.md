@@ -23,8 +23,19 @@ Vários jogos e contas lado a lado, cada conta com **login e cookies isolados**,
 - **Abertura mais leve:** ao iniciar (ou "Abrir todas"), as contas começam a carregar uma de cada vez, a cada ~1 s, em vez de todas juntas.
 - **Atalhos:** Alt+1 a 9 amplia o painel, Ctrl+Tab troca de jogo, Ctrl+K busca, Esc volta. Funcionam com o jogo em foco.
 
-## Bot (ações pré-definidas)
-- Em cada conta: ✎ > aba **Bot** (ou ⋯ > Bot…). Escreva um roteiro, escolha de quanto em quanto tempo repetir e ligue. Roda só no seu PC: sem IA, sem chave, sem custo.
+## Bot
+- Em cada conta: ✎ > aba **Bot**. Dois modos: **Piloto automático** (padrão) e **Roteiro**. Os dois rodam só no seu PC, sem custo.
+
+### Piloto automático
+- Não precisa configurar botão: ele reconhece botões úteis pelo nome (coletar, resgatar, receber, entregar missão, equipar melhor…), abre os menus um a um, fecha janelas e volta para a tela onde você estava.
+- **Aprende:** guarda quais menus renderam e visita esses primeiro; os que nunca rendem são vistos cada vez menos. Botão que não faz nada 3 vezes fica 24 h de lado. Menu com bolinha de aviso passa na frente.
+- Evoluir e batalhar vêm desmarcados porque gastam recursos ou energia.
+- **Nunca faz** (além da trava de compra e venda): resetar, desmontar, descartar, sacrificar, renascer, gastar diamante/gema, loja, PvP, chat, configurações, sair da conta. "Sempre clicar em" libera um nome específico dessa lista; a trava de compra e venda não tem exceção.
+- Não é um modelo de IA: são regras com memória. Ele não entende estratégia nem compara itens por conta própria.
+- Limites por rodada: 120 cliques e 10 minutos.
+
+### Roteiro (ações pré-definidas)
+- Escreva um roteiro, escolha de quanto em quanto tempo repetir e ligue.
 - **Gravar meus cliques:** com o jogo aberto, clique no botão e jogue normalmente. Cada clique vira uma linha no fim do roteiro. O que é bloqueado entra como comentário.
 - Comandos (blocos com recuo, como no Python):
   ```
@@ -51,7 +62,7 @@ Vários jogos e contas lado a lado, cada conta com **login e cookies isolados**,
   parar
   ```
 - "a cada" e "todo dia" são conferidos quando a rodada começa a passar por eles: deixe "Repetir a cada" menor que esses intervalos.
-- **Copiar roteiro para as outras contas deste jogo:** troca o roteiro delas pelo desta, sem ligar nem desligar o bot.
+- **Copiar ajustes para as outras contas deste jogo:** leva modo, roteiro e o que o piloto aprendeu, sem ligar nem desligar o bot.
 - `clicar` procura o botão por até 5 s. Se não achar, **a rodada para ali**, para não clicar fora de ordem; use `tentar clicar` quando o botão nem sempre existe.
 - O nome vale sem acento, maiúscula ou número: "Coletar" acha "Coletar (3)". Se servir para vários botões diferentes, o app pede o nome completo.
 - Joga dentro do painel já logado, com a conta aberta, minimizada ou na bandeja. Em espera, não. Limites por rodada: 500 ações e 30 minutos.
