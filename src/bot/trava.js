@@ -1,5 +1,5 @@
 'use strict';
-// Trava do bot: decide em código, antes de cada clique, sem depender do Claude.
+// Trava do bot: conferida antes de cada clique, seja qual for o roteiro.
 // O bot nunca compra nem vende (market, NPC, loja, dinheiro real).
 const PROIBIDO =
   /market|mercad|\bcompr(a|ar|e|as)\b|\bvend(a|er|e|as)\b|leil(ao|oes)|auction|\btrade|\bnegoci|\bbuy|\bsell|\bpix\b|checkout|pagamento|payment|recarga|\bexcluir conta|\bdeletar conta/;

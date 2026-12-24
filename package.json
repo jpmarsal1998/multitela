@@ -54,7 +54,6 @@
     "electron-builder": "^26.18.0"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "1.25.0",
     "electron-updater": "^6.8.11"
   },
   "repository": {

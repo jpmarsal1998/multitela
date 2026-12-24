@@ -440,10 +440,14 @@ function renderEditor() {
 function fillBot(box, s) {
   const q = (c) => box.querySelector(c), b = s.bot, act = document.activeElement;
   q('.botOn').checked = b.on;
-  if (act !== q('.botOrdens')) q('.botOrdens').value = b.ordens;
+  if (act !== q('.botRoteiro') || s.botGravando) q('.botRoteiro').value = b.roteiro;
+  q('.botErro').textContent = s.botErro;
+  q('.botGravar').textContent = s.botGravando ? 'Parar gravação' : 'Gravar meus cliques';
+  q('.botGravar').classList.toggle('primary', !!s.botGravando);
   if (act !== q('.botCada')) q('.botCada').value = String(b.cada);
   q('.botInfo').textContent = s.botInfo;
   q('.botNow').disabled = !b.on;
+  q('.botCopiar').hidden = !state.sites.some((x) => x.id !== s.id && x.game === s.game);
   const ul = q('.botLog'), k = s.id + '/' + b.log.length + '/' + (b.log.at(-1)?.quando || 0);
   if (ul.dataset.k === k) return;
   ul.dataset.k = k;
@@ -453,20 +457,18 @@ function fillBot(box, s) {
     return li;
   }));
 }
-for (const c of ['.botOn', '.botOrdens', '.botCada']) {
+for (const c of ['.botOn', '.botRoteiro', '.botCada']) {
   $('editor').querySelector(c).addEventListener('change', () => {
     const ed = $('editor'), q = (x) => ed.querySelector(x);
-    cmd('bot', { id: ed.dataset.id, on: q('.botOn').checked, ordens: q('.botOrdens').value, cada: Number(q('.botCada').value) });
+    cmd('bot', { id: ed.dataset.id, on: q('.botOn').checked, roteiro: q('.botRoteiro').value, cada: Number(q('.botCada').value) });
   });
 }
-$('botKey').addEventListener('change', async (e) => {
-  const v = e.target.value.trim();
-  if (!v) return;
-  e.target.value = '';
-  await cmd('botConfig', { chave: v });
+// Tab recua a linha (blocos do roteiro).
+$('editor').querySelector('.botRoteiro').addEventListener('keydown', (e) => {
+  if (e.key !== 'Tab' || e.shiftKey || e.ctrlKey) return;
+  e.preventDefault();
+  e.target.setRangeText('    ', e.target.selectionStart, e.target.selectionEnd, 'end');
 });
-$('botModelo').addEventListener('change', (e) => cmd('botConfig', { modelo: e.target.value }));
-$('botLimite').addEventListener('change', (e) => cmd('botConfig', { limite: Number(e.target.value) || 0 }));
 $('editor').querySelector('.pType').addEventListener('change', () => updateProxyFields($('editor')));
 $('editor').querySelector('.siteFps').addEventListener('change', (e) => {
   const ed = $('editor');
@@ -558,10 +560,6 @@ function renderSettings() {
     n < hz ? `Até ${n} FPS (economiza CPU e placa de vídeo).` :
     n === hz ? `${n} FPS, igual ao monitor.` : `${n} FPS: acima do monitor, roda sem sincronia de tela.`);
   $('restartBtn').hidden = !state.needsRestart;
-  $('botKey').placeholder = state.bot.temChave ? 'Chave salva. Cole outra para trocar' : 'sk-ant-…';
-  if (act !== $('botModelo')) $('botModelo').value = state.bot.modelo;
-  if (act !== $('botLimite')) $('botLimite').value = state.bot.limite;
-  $('botGasto').textContent = state.bot.semCofre ? 'A criptografia do Windows não está disponível: a chave não pode ser salva.' : `Gasto hoje: US$ ${state.bot.gasto.toFixed(2).replace('.', ',')} (estimado, todas as contas).`;
   $('forceGpu').checked = !!state.forceGpu;
   if (act !== $('perfMode')) $('perfMode').value = state.perfMode;
   $('startHidden').checked = state.startHidden;
@@ -888,7 +886,13 @@ async function runAction(act, id, box) {
     case 'more': return openEditor(id);
     case 'closeEditor': return closeEditor();
     case 'loginNow': return cmd('loginNow', { id });
-    case 'botNow': return cmd('botNow', { id });
+    case 'botCopiar': {
+      const n = state.sites.filter((x) => x.id !== id && x.game === s.game).length;
+      if (!confirm(`Trocar o roteiro de ${n} conta${n > 1 ? 's' : ''} de "${s.game}" pelo de "${s.name}"? Os roteiros delas serão apagados.`)) return;
+      await cmd('botCopiar', { id });
+      return toast(`Roteiro copiado para ${n} conta${n > 1 ? 's' : ''}`, true);
+    }
+    case 'botNow': case 'botGravar': return cmd(act, { id });
     case 'clearLoginPass':
       if (confirm(`Apagar a senha salva de "${s.name}"?`)) {
         return cmd('edit', { id, login: { ...s.login, pass: '', clearPass: true, auto: false } }).then(() => {

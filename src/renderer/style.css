@@ -239,7 +239,10 @@ h3 { font-size: 11px; color: var(--mute); text-transform: uppercase; letter-spac
 .keepBox select { width: 100%; }
 
 /* Bot */
-.field .botOrdens { min-height: 150px; resize: vertical; font-weight: 400; font-size: 13px; line-height: 1.5; }
+.field .botRoteiro { min-height: 170px; resize: vertical; font: 400 12.5px/1.55 Consolas, monospace; }
+.botErro { color: var(--warn); }
+.botErro:empty { display: none; }
+.botAjuda { font: 11.5px/1.55 Consolas, monospace; color: var(--mute); white-space: pre; overflow-x: auto; user-select: text; }
 .botNow { align-self: flex-end; }
 .botLog { list-style: none; margin: 4px 0 0; padding: 0; font-size: 12px; overflow-wrap: anywhere; }
 .botLog li { padding: 5px 0; border-top: 1px solid var(--line); }

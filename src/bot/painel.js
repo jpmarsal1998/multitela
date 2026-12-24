@@ -80,6 +80,26 @@ const agir = (i, assinatura, numero) => `(() => {
   el.click();
   return 'ok'; })()`;
 
+// Liga a escuta (uma vez por página) e esvazia o que já foi anotado.
+const GRAVAR = `(() => { const descrever = ${descrever};
+  if (!window.__mtGravar) {
+    const fila = [];
+    const ouvir = (e) => {
+      if (!e.isTrusted) return;
+      const el = (${listar})().filter((x) => x.contains(e.target)).pop();
+      if (!el) return;
+      const d = descrever(el);
+      if (d.campo) return;
+      const iguais = (${listar})().filter((x) => descrever(x).nome === d.nome);
+      fila.push({ d, qual: iguais.length > 1 ? iguais.indexOf(el) + 1 : 0 });
+    };
+    document.addEventListener('click', ouvir, true);
+    Object.defineProperty(window, '__mtGravar', { configurable: true, value: { fila, fim() { document.removeEventListener('click', ouvir, true); delete window.__mtGravar; } } });
+  }
+  return window.__mtGravar.fila.splice(0); })()`;
+
+function recusa(texto, final) { return Object.assign(new Error(texto), { recusa: true, final: !!final }); }
+
 class Painel {
   constructor(wc, urlDoJogo) { this.wc = wc; this.url = urlDoJogo; this.itens = []; }
 
@@ -108,39 +128,42 @@ class Painel {
 
   async ler() {
     this.itens = [];
-    const linhas = [], textos = [];
+    const textos = [];
     let canvas = 0;
     for (const f of this.quadros()) {
       const r = await comLimite(f.executeJavaScript(LER), 10000).catch(() => null); // o quadro mudou
       if (!r) continue;
       textos.push(r.texto);
       canvas += r.canvas;
-      r.itens.forEach((d, i) => {
-        const motivo = motivoBloqueio(d, this.url);
-        const id = this.itens.push({ f, i, d }) - 1;
-        linhas.push(`[${id}] ${d.campo ? 'campo ' : ''}"${d.nome}"${d.desativado ? ' (desativado)' : ''}${motivo ? ` (BLOQUEADO: ${motivo})` : ''}`);
-      });
+      r.itens.forEach((d, i) => this.itens.push({ f, i, d }));
     }
-    const texto = textos.join('\n').replace(/\n{2,}/g, '\n');
-    return { linhas, canvas, texto: texto.length > 12000 ? texto.slice(0, 12000) + '\n[texto cortado]' : texto };
+    return { itens: this.itens, canvas, texto: textos.join('\n') };
   }
 
   async #fazer(id, numero) {
     const it = this.itens[id];
-    if (!it) throw new Error(`Não existe elemento [${id}] na última leitura.`);
     const motivo = motivoBloqueio(it.d, this.url);
-    if (motivo) throw new Error(`BLOQUEADO pela trava: ${motivo}. Não tente outro caminho para isso.`);
-    if (numero !== null && !it.d.campo) throw new Error('Esse elemento não é um campo.');
+    if (motivo) throw recusa(`bloqueado pela trava (${motivo})`, true);
     const r = await comLimite(it.f.executeJavaScript(agir(it.i, assinar(it.d), numero), true), 10000);
-    if (r === 'mudou') throw new Error('A tela mudou antes da ação. Use a nova leitura.');
-    if (r === 'desativado') throw new Error('Esse botão está desativado agora.');
+    if (r === 'mudou') throw recusa('a tela mudou antes da ação');
+    if (r === 'desativado') throw recusa(`"${it.d.nome}" está desativado agora`);
     await dormir(800);
     return it.d.nome;
   }
   clicar(id) { return this.#fazer(id, null); }
-  async preencher(id, numero) {
-    if (typeof numero !== 'number' || !Number.isFinite(numero)) throw new Error('Só é permitido digitar números.');
-    return this.#fazer(id, numero);
+  preencher(id, numero) { return this.#fazer(id, numero); }
+
+  // Gravação: anota o nome do que você clica no jogo. Devolve os cliques novos.
+  async gravados() {
+    const novos = [];
+    for (const f of this.quadros()) {
+      const r = await comLimite(f.executeJavaScript(GRAVAR), 5000).catch(() => []);
+      for (const c of r) novos.push({ ...c, motivo: motivoBloqueio(c.d, this.url) });
+    }
+    return novos;
+  }
+  async pararGravacao() {
+    for (const f of this.quadros()) await comLimite(f.executeJavaScript('window.__mtGravar && window.__mtGravar.fim()'), 5000).catch(() => {});
   }
 }
-module.exports = { Painel, dormir };
+module.exports = { Painel };

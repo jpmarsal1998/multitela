@@ -23,3 +23,40 @@ test('trava por nome, contexto, endereço e página', () => {
   assert.ok(!requisicaoProibida('POST', 'https://jogo.com/api/collect'));
 });
 
+
+const { ler, erro, achar } = require('../src/bot/roteiro');
+test('roteiro: blocos, erros com número da linha e market recusado', () => {
+  const r = ler('clicar "A" # oi\nse aparecer "Mochila #1":\n  tentar clicar "B" 2\n  repetir 3:\n    esperar 1,5\nsenão:\n  digitar 10 em "Qtd"\nparar');
+  assert.deepEqual(r.map((n) => n.tipo), ['clicar', 'se', 'parar']);
+  assert.equal(r[1].bloco[1].bloco[0].seg, 1.5);
+  assert.equal(r[1].senao[0].numero, 10);
+  assert.match(erro('clicar "A"\nabrir "B"'), /^Linha 2: não entendi/);
+  assert.match(erro('repetir 2:\nclicar "A"'), /^Linha 1: falta/);
+  assert.match(erro('clicar "A"\n  clicar "B"'), /^Linha 2: o recuo/);
+  assert.match(erro('senão:\n  parar'), /senão/);
+  assert.match(erro('clicar "Vender tudo"'), /bloqueado/);
+});
+test('roteiro: acha o botão pelo nome', () => {
+  const itens = ['Coletar (3)', 'Treinar força', 'Treinar vida', 'Coletar (5)'].map((nome) => ({ d: d({ nome, campo: false, desativado: nome.includes('(3)') }) }));
+  const f = (alvo, qual = 0) => achar(itens, { tipo: 'clicar', alvo, qual }, 'https://jogo.com/');
+  assert.equal(f('coletar').id, 3); // pula o desativado
+  assert.equal(f('Coletar', 1).id, 0);
+  assert.equal(f('vida').id, 2);
+  assert.match(f('Treinar').motivo, /mais de um/);
+  assert.equal(f('Nada').id, undefined);
+});
+
+const { numero, valorDe, venceu } = require('../src/bot/roteiro');
+test('roteiro: números do jogo, comparação e horários', () => {
+  for (const [t, n] of [['1.234', 1234], ['1,5k', 1500], ['2 mi', 2e6], ['1.234,5', 1234.5], ['1,234.5', 1234.5], ['50', 50], ['0,5', 0.5]]) assert.equal(numero(t), n, t);
+  assert.equal(valorDe('Nível 12\nEnergia:\n45/100', 'energia'), 45);
+  assert.ok(Number.isNaN(valorDe('Energia cheia', 'Energia')));
+  const [a, b, c, e] = ler('se "Energia" >= 1,5k:\n  parar\nsenão:\n  parar\na cada 4 horas:\n  parar\ntodo dia às 09:00:\n  parar\nrepetir enquanto aparecer "X":\n  parar');
+  assert.deepEqual([a.op, a.numero, a.senao.length, b.ms, c.min, e.tipo], ['>=', 1500, 1, 14400000, 540, 'enquanto']);
+  const h = (dia, hora) => new Date(2026, 0, dia, hora).getTime();
+  assert.equal(venceu(b, h(1, 8), h(1, 11)), false);
+  assert.equal(venceu(b, h(1, 8), h(1, 12)), true);
+  assert.equal(venceu(c, h(1, 10), h(2, 8)), false);
+  assert.equal(venceu(c, h(1, 10), h(2, 10)), true);
+  assert.equal(venceu(c, h(2, 9), h(2, 10)), false);
+});

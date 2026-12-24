@@ -23,15 +23,41 @@ Vários jogos e contas lado a lado, cada conta com **login e cookies isolados**,
 - **Abertura mais leve:** ao iniciar (ou "Abrir todas"), as contas começam a carregar uma de cada vez, a cada ~1 s, em vez de todas juntas.
 - **Atalhos:** Alt+1 a 9 amplia o painel, Ctrl+Tab troca de jogo, Ctrl+K busca, Esc volta. Funcionam com o jogo em foco.
 
-## Bot (o Claude joga por você)
-- **Configurar uma vez:** em Configurações > Bot, cole a chave da API do Claude (crie em platform.claude.com). O uso é cobrado no Claude Console, separado da assinatura do claude.ai. A chave fica criptografada pelo Windows neste PC.
-- **Em cada conta:** ✎ > aba **Bot** (ou ⋯ > Bot…). Escreva as ordens, escolha de quanto em quanto tempo e ligue. A lista embaixo mostra cada ação feita.
-- O bot joga dentro do painel já logado, com a conta aberta, minimizada ou na bandeja. Em espera ele não joga. Uma conta de cada vez, até 25 ações por rodada.
-- **Trava:** o app recusa cliques em market, comprar, vender, leilão, troca, recarga, Pix e pagamento, inclusive "Confirmar" dentro de uma janela desses assuntos. NPC de compra e venda também fica bloqueado. A trava reconhece palavras (`src/bot/trava.js`): um botão com nome inesperado pode passar, então acompanhe as primeiras rodadas. Também barra requisições com esses nomes durante a rodada, mas não o que o jogo envia por WebSocket.
+## Bot (ações pré-definidas)
+- Em cada conta: ✎ > aba **Bot** (ou ⋯ > Bot…). Escreva um roteiro, escolha de quanto em quanto tempo repetir e ligue. Roda só no seu PC: sem IA, sem chave, sem custo.
+- **Gravar meus cliques:** com o jogo aberto, clique no botão e jogue normalmente. Cada clique vira uma linha no fim do roteiro. O que é bloqueado entra como comentário.
+- Comandos (blocos com recuo, como no Python):
+  ```
+  clicar "Recompensas"
+  tentar clicar "Coletar tudo"      # se não achar, segue
+  clicar "Coletar" 2                # o segundo botão igual
+  digitar 10 em "Quantidade"
+  esperar 3                         # segundos
+  esperar aparecer "Vitória" 60     # até 60 s
+  se aparecer "Mochila cheia":
+      clicar "Desmontar"
+  senão:
+      clicar "Caçar"
+  se "Energia" > 50:                # lê o número logo depois do nome
+      clicar "Masmorra"
+  repetir 5:
+      clicar "Treinar"
+  repetir enquanto aparecer "Coletar":
+      clicar "Coletar"
+  a cada 4 horas:                   # este bloco só roda de 4 em 4 horas
+      clicar "Baú grátis"
+  todo dia às 09:00:                # uma vez por dia, na primeira rodada depois das 9h
+      clicar "Recompensa diária"
+  parar
+  ```
+- "a cada" e "todo dia" são conferidos quando a rodada começa a passar por eles: deixe "Repetir a cada" menor que esses intervalos.
+- **Copiar roteiro para as outras contas deste jogo:** troca o roteiro delas pelo desta, sem ligar nem desligar o bot.
+- `clicar` procura o botão por até 5 s. Se não achar, **a rodada para ali**, para não clicar fora de ordem; use `tentar clicar` quando o botão nem sempre existe.
+- O nome vale sem acento, maiúscula ou número: "Coletar" acha "Coletar (3)". Se servir para vários botões diferentes, o app pede o nome completo.
+- Joga dentro do painel já logado, com a conta aberta, minimizada ou na bandeja. Em espera, não. Limites por rodada: 500 ações e 30 minutos.
+- **Trava:** recusa cliques em market, comprar, vender, leilão, troca, recarga, Pix e pagamento, inclusive "Confirmar" dentro de uma janela desses assuntos. NPC de compra e venda também fica bloqueado. Ela reconhece palavras (`src/bot/trava.js`): um botão com nome inesperado pode passar, então acompanhe as primeiras rodadas. Também barra requisições com esses nomes durante a rodada, mas não o que o jogo envia por WebSocket.
 - O bot só digita números, não preenche senha e não abre outros sites.
-- **Limite de gasto por dia** (US$ 2 no início) vale para todas as contas juntas. O valor é estimado e a última chamada pode passar um pouco dele.
-- O modelo Opus 5.6 exige que a API guarde os dados por 30 dias.
-- Jogos desenhados só em canvas não funcionam: não há botões para ler nem para conferir na trava.
+- Botões só com imagem, sem nenhum nome, e jogos desenhados só em canvas não funcionam.
 - ⚠️ Confira se o jogo permite bots. Use por sua conta e risco.
 
 ## Contas por jogo (barra lateral)

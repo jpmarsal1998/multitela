@@ -176,19 +176,48 @@
           <p class="hint edip"></p>
         </div>
         <div class="etab" data-etab="bot" hidden>
-          <p class="hint">O Claude joga esta conta seguindo as suas ordens. Compra, venda e market ficam sempre bloqueados.</p>
+          <p class="hint">Repete neste painel as ações que você escrever ou gravar. Roda só no seu PC, sem custo. Compra, venda e market ficam sempre bloqueados.</p>
           <label class="check"><input type="checkbox" class="botOn"> Bot ligado</label>
           <p class="hint botInfo" role="status"></p>
-          <label class="field">Ordens
-            <textarea class="botOrdens" maxlength="10000" placeholder="1. Coletar as recompensas diárias e offline.&#10;2. Mochila cheia: desmontar itens comuns.&#10;3. Equipar item melhor.&#10;4. Nunca resetar atributos."></textarea></label>
+          <label class="field">Roteiro
+            <textarea class="botRoteiro" maxlength="10000" spellcheck="false" wrap="off" placeholder="clicar &quot;Recompensas&quot;&#10;tentar clicar &quot;Coletar tudo&quot;&#10;se aparecer &quot;Mochila cheia&quot;:&#10;    clicar &quot;Desmontar&quot;&#10;clicar &quot;Fechar&quot;"></textarea></label>
+          <p class="hint botErro" role="alert"></p>
+          <button data-act="botGravar" class="wide botGravar" title="Clique no jogo e o app escreve o roteiro"></button>
           <div class="row">
-            <label class="field">Jogar a cada
+            <label class="field">Repetir a cada
               <select class="botCada">
+                <option value="1">1 min</option><option value="5">5 min</option><option value="10">10 min</option>
                 <option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hora</option>
                 <option value="120">2 horas</option><option value="240">4 horas</option>
               </select></label>
-            <button data-act="botNow" class="botNow" title="Faz uma rodada sem esperar o horário">Jogar agora</button>
+            <button data-act="botNow" class="botNow" title="Roda o roteiro sem esperar o horário">Rodar agora</button>
           </div>
+          <button data-act="botCopiar" class="wide botCopiar">Copiar roteiro para as outras contas deste jogo</button>
+          <details>
+            <summary>Comandos</summary>
+            <pre class="botAjuda">clicar "Nome do botão"
+clicar "Coletar" 2        (o segundo igual)
+tentar clicar "Nome"      (se não achar, segue)
+digitar 10 em "Quantidade"
+esperar 3                 (segundos)
+esperar aparecer "Vitória" 60
+se aparecer "Mochila cheia":
+    clicar "Desmontar"
+senão:
+    clicar "Caçar"
+se "Energia" > 50:
+    clicar "Masmorra"
+repetir 5:
+    clicar "Treinar"
+repetir enquanto aparecer "Coletar":
+    clicar "Coletar"
+a cada 4 horas:
+    clicar "Baú grátis"
+todo dia às 09:00:
+    clicar "Recompensa diária"
+parar
+# comentário</pre>
+          </details>
           <ul class="botLog" aria-label="O que o bot fez"></ul>
         </div>
         <div class="etab" data-etab="avancado" hidden>
@@ -317,18 +346,6 @@
             <option value="10">Recarregar após 10 min</option>
           </select>
         </label>
-
-        <h3>Bot</h3>
-        <p class="hint">Usa a API do Claude, cobrada no Claude Console (separada da assinatura do claude.ai).</p>
-        <label class="field">Chave da API<input id="botKey" type="password" autocomplete="off" spellcheck="false"></label>
-        <label class="field">Modelo
-          <select id="botModelo">
-            <option value="claude-opus-5-6">Opus 5.6 (mais capaz)</option>
-            <option value="claude-sonnet-5-6">Sonnet 5.6 (metade do preço)</option>
-            <option value="claude-haiku-5-5">Haiku 5.5 (o mais barato)</option>
-          </select></label>
-        <label class="field">Limite de gasto por dia (US$)<input id="botLimite" type="number" min="0" max="1000" step="0.5"></label>
-        <p class="hint" id="botGasto"></p>
 
         <h3>Todas as contas</h3>
         <div class="row">

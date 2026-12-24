@@ -262,7 +262,6 @@ function loadState() {
     // Jogo mostrado na tela ('' = todos juntos). Os outros continuam rodando escondidos.
     viewGame: typeof data.viewGame === 'string' ? data.viewGame : (list[0] ? String(list[0].game || gameFromUrl(list[0].url)) : ''),
     gameIcons: cleanIcons(data.gameIcons),
-    bot: bots.limparGeral(data.bot),   // chave da API, modelo e limite de gasto
     gameLayout: Object.fromEntries(Object.entries(data.gameLayout && typeof data.gameLayout === 'object' ? data.gameLayout : {})
       .filter(([, v]) => LAYOUTS.includes(v)).map(([k, v]) => [String(k).slice(0, 40), v])),
     sites: list.map((s) => ({
@@ -1176,15 +1175,10 @@ function layout() {
   win.webContents.send('panes', { mode, barH, panes, left, top: TOP_H, bottom: BOTTOM_H });
 }
 
-// ---------- Bot (Claude joga seguindo as ordens de cada conta) ----------
-let botKeyCache = { enc: '', plain: '' };
-function botKey() {
-  if (botKeyCache.enc !== state.bot.chave) botKeyCache = { enc: state.bot.chave, plain: decrypt(state.bot.chave) };
-  return botKeyCache.plain;
-}
+// ---------- Bot (roteiro de ações de cada conta) ----------
 let botSend = null; // junta avisos seguidos num só
 const bot = bots.criar({
-  state: () => state, site, save, chave: botKey,
+  state: () => state, site, save,
   wc: (id) => views.get(id)?.webContents,
   liberado: () => auth.state().ok,
   avisar: () => { if (!botSend) botSend = setTimeout(() => { botSend = null; sendState(); }, 200); }
@@ -1193,15 +1187,13 @@ const bot = bots.criar({
 function publicState() {
   return {
     ...state,
-    // A chave da API nunca vai para a interface.
-    bot: { modelo: state.bot.modelo, limite: state.bot.limite, temChave: !!botKey(), semCofre: !safeStorage.isEncryptionAvailable(), gasto: bot.gastoHoje() },
     sites: state.sites.map((s) => ({
       ...s,
       // App pessoal: a senha do proxy aparece preenchida no editor (no disco continua criptografada).
       proxy: { ...s.proxy, pass: decrypt(s.proxy.pass), hasPass: !!s.proxy.pass },
       login: { ...s.login, pass: decrypt(s.login.pass), hasPass: !!s.login.pass },
       ip: lastIp[s.id] || '', reconnect: reconnect[s.id]?.label || '', watch: watchLabel(s.id), loginStatus: loginStatus[s.id] || '', keepInfo: keepInfo[s.id] || '',
-      botInfo: bot.texto(s.id)
+      botInfo: bot.texto(s.id), botErro: bots.erro(s.bot.roteiro), botGravando: bot.gravando(s.id)
     })),
     soloId,
     diagOpen: !!(diagWin && !diagWin.isDestroyed()),
@@ -1491,20 +1483,20 @@ const commands = {
     }
     if (reload) views.get(s.id)?.webContents.loadURL(s.url).catch(() => {});
   },
-  bot({ id, on, ordens, cada }) {
+  bot({ id, on, roteiro, cada }) {
     const s = site(id); if (!s) return;
     const antes = s.bot.on;
-    s.bot = bots.limpar({ ...s.bot, on: on ?? s.bot.on, ordens: ordens ?? s.bot.ordens, cada: cada ?? s.bot.cada });
+    s.bot = bots.limpar({ ...s.bot, on: on ?? s.bot.on, roteiro: roteiro ?? s.bot.roteiro, cada: cada ?? s.bot.cada });
     if (!s.bot.on) bot.parar(s.id);
     else if (!antes) bot.agora(s.id);
   },
-  botNow({ id }) { const s = site(id); if (s && s.bot.on) bot.agora(s.id); },
-  botConfig({ chave, limite, modelo }) {
-    const k = chave == null ? null : String(chave).trim();
-    // Sem a criptografia do Windows a chave não é salva (ela dá acesso à sua conta da API).
-    if (k && !safeStorage.isEncryptionAvailable()) return;
-    state.bot = bots.limparGeral({ ...state.bot, limite: limite ?? state.bot.limite, modelo: modelo ?? state.bot.modelo, chave: k == null ? state.bot.chave : encrypt(k) });
+  // Mesmo roteiro nas outras contas do jogo. Não liga nem desliga nenhuma.
+  botCopiar({ id }) {
+    const s = site(id); if (!s) return;
+    for (const x of state.sites) if (x !== s && x.game === s.game) x.bot = bots.limpar({ ...x.bot, roteiro: s.bot.roteiro, cada: s.bot.cada });
   },
+  botNow({ id }) { const s = site(id); if (s && s.bot.on) bot.agora(s.id); },
+  async botGravar({ id }) { if (site(id)) await bot.gravar(String(id)); },
   remove({ id }) { bot.parar(id); state.sites = state.sites.filter((s) => s.id !== String(id)); closeChildWin(String(id)); },
   toggle({ id }) { const s = site(id); if (s) { s.active = !s.active; if (s.active) { s.minimized = false; showGameOf(s); } } },
   standby({ id }) { const s = site(id); if (s) s.running = !s.running; },
@@ -1543,7 +1535,7 @@ const commands = {
     const copy = {
       ...s, id: nid, name: (s.name + ' (cópia)').slice(0, 40), active: true, running: true, minimized: false,
       proxy: cleanProxy(), login: cleanLogin(), winBounds: null,
-      bot: bots.limpar({ ordens: s.bot.ordens, cada: s.bot.cada }) // ordens iguais, desligado
+      bot: bots.limpar({ roteiro: s.bot.roteiro, cada: s.bot.cada }) // mesmo roteiro, desligado
     };
     state.sites.splice(state.sites.indexOf(s) + 1, 0, copy);
   },
