@@ -21,7 +21,14 @@ if (EDITION && EDITION.id) {
   try {
     if (!fs.existsSync(path.join(mine, 'estado.json'))) {
       const src = ['MultiTela', 'multitela'].map((n) => path.join(appData, n, 'estado.json')).find((f) => fs.existsSync(f));
-      if (src) { fs.mkdirSync(mine, { recursive: true }); fs.copyFileSync(src, path.join(mine, 'estado.json')); }
+      if (src) {
+        const d = JSON.parse(fs.readFileSync(src, 'utf8'));
+        // Tudo em espera: abrir sozinho entraria nas mesmas contas e derrubaria a versão normal.
+        for (const x of Array.isArray(d.sites) ? d.sites : []) { x.autoStart = false; if (x.bot) x.bot.on = false; }
+        d.openAtLogin = false;
+        fs.mkdirSync(mine, { recursive: true });
+        fs.writeFileSync(path.join(mine, 'estado.json'), JSON.stringify(d, null, 2));
+      }
     }
   } catch (_) { /* começa vazia */ }
 }
