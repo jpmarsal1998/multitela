@@ -103,6 +103,12 @@ e o celular só recebe a imagem e manda os toques. Bem leve para o celular.
   - "Entrar agora" testa na hora. Em "Avançado" dá para indicar os campos se o site for diferente.
   - A senha aparece no campo e fica guardada no PC.
   - Não funciona em login desenhado dentro do jogo (canvas) nem com captcha.
+- **Clique automático** (1.14), em Avançado: "quando aparecer [texto], clicar em [botão]". Ex.: botão
+  "+ Renascer" cria "Você caiu → Renascer". A cada 3 s (mesmo minimizada) o app procura o texto na tela e clica
+  no botão da MESMA janelinha (o "você caiu" do chat não conta). Clique de mouse de verdade. Até 5 regras por conta;
+  "Usar em todas deste jogo" copia para as outras contas. Se clicar mais de 20 vezes em 10 min sem resolver, pausa
+  10 min e avisa. Não funciona se o botão for desenhado dentro do jogo (canvas) em vez de ser um botão da página.
+  ⚠️ Alguns jogos proíbem automação nas regras: use por sua conta e risco.
 - **Manter ativo (anti-AFK)** (1.13.4), em Avançado ou no ⋯ da conta: se ninguém mexer na conta por 1–15 min,
   o app mexe o mouse dentro do jogo (ou aperta uma tecla: Shift, Espaço, setas, WASD), para o jogo não
   desconectar por inatividade. Não mexe no seu mouse e nunca clica. Se você mexer na conta, o tempo recomeça.

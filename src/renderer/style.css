@@ -244,3 +244,16 @@ h3 { font-size: 11px; color: var(--mute); text-transform: uppercase; letter-spac
 .remoteLinks b { font-size: 11px; color: var(--muted, #8b93a7); font-weight: 600; }
 .remoteLinks span { user-select: all; font-family: ui-monospace, Consolas, monospace; }
 .sbPhone { cursor: pointer; color: #c3b5ff; }
+.boxTitle { display: block; font-size: 13px; margin-bottom: 2px; }
+.clickRule { display: flex; align-items: center; gap: 5px; margin: 6px 0; }
+.clickRule input:not([type]) , .clickRule .cWhen, .clickRule .cClick { flex: 1 1 0; min-width: 0; padding: 6px 8px; font-size: 12px; }
+.clickRule span { color: var(--muted, #8b93a7); }
+.clickRule .cDel { padding: 4px 8px; flex: none; }
+.clickRule .cOn { flex: none; }
+.clickAll { width: 100%; margin-top: 6px; }
+.clickInfo.warnTxt { color: #ffb547; }
+.clickRule { display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: "on when del" "arrow click click"; gap: 5px 6px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.clickRule .cOn { grid-area: on; } .clickRule .cWhen { grid-area: when; } .clickRule .cDel { grid-area: del; }
+.clickRule span { grid-area: arrow; font-size: 11px; align-self: center; white-space: nowrap; }
+.clickRule .cClick { grid-area: click; }
+.clickBox .row button { white-space: nowrap; }

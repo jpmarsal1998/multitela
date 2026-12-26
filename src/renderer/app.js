@@ -381,6 +381,7 @@ function fillForm(box, s) {
   q('.siteFpsCustom').hidden = s.fps !== 'custom';
   siteFpsHint(box, s.fps, s.fpsCustom);
   fillKeep(box, s);
+  fillClicks(box, s);
   q('.lAuto').checked = s.login.auto;
   q('.lUser').value = s.login.user;
   q('.lPass').value = s.login.pass || '';
@@ -434,6 +435,7 @@ function renderEditor() {
   ed.querySelector('.edip').textContent = s.ip || '';
   ed.querySelector('.lStatus').textContent = s.loginStatus || (s.login.hasPass ? (s.login.auto ? 'Senha salva. Entra sozinho quando a tela de login aparecer.' : 'Senha salva.') : '');
   fillKeep(ed, s);
+  fillClickInfo(ed, s);
 }
 $('editor').querySelector('.pType').addEventListener('change', () => updateProxyFields($('editor')));
 $('editor').querySelector('.siteFps').addEventListener('change', (e) => {
@@ -442,6 +444,62 @@ $('editor').querySelector('.siteFps').addEventListener('change', (e) => {
   siteFpsHint(ed, e.target.value, ed.querySelector('.siteFpsCustom').value);
   cmd('siteFps', { id: ed.dataset.id, value: e.target.value, custom: ed.querySelector('.siteFpsCustom').value || 60 });
 });
+// ---------- Clique automático ----------
+function clickRow(c) {
+  const li = document.createElement('div');
+  li.className = 'clickRule';
+  li.innerHTML = '<input type="checkbox" class="cOn" title="Ligada"><input class="cWhen" maxlength="60" placeholder="Quando aparecer (ex.: Você caiu)"><span>clicar em</span><input class="cClick" maxlength="40" placeholder="Clicar em (ex.: Renascer)"><button class="cDel" title="Apagar regra">✕</button>';
+  li.querySelector('.cOn').checked = c.on !== false;
+  li.querySelector('.cWhen').value = c.when || '';
+  li.querySelector('.cClick').value = c.click || '';
+  return li;
+}
+function fillClicks(box, s) {
+  box.querySelector('.clickRules').replaceChildren(...(s.autoClick || []).map(clickRow));
+  fillClickInfo(box, s);
+}
+function fillClickInfo(box, s) {
+  const n = (s.autoClick || []).filter((c) => c.on && c.when && c.click).length;
+  const info = box.querySelector('.clickInfo');
+  info.textContent = s.clickInfo || (n ? `${n} regra(s) ligada(s). Ainda não precisou clicar.` : '');
+  info.classList.toggle('warnTxt', /^⚠/.test(s.clickInfo || ''));
+}
+function readClicks(box) {
+  return [...box.querySelectorAll('.clickRule')].map((r) => ({ on: r.querySelector('.cOn').checked, when: r.querySelector('.cWhen').value, click: r.querySelector('.cClick').value }));
+}
+function saveClicks() {
+  const ed = $('editor');
+  return cmd('autoClick', { id: ed.dataset.id, rules: readClicks(ed).filter((c) => c.when.trim() || c.click.trim()) });
+}
+{
+  const ed = $('editor');
+  ed.querySelector('.clickRules').addEventListener('change', saveClicks);
+  ed.querySelector('.clickRules').addEventListener('click', (e) => {
+    if (e.target.closest('.cDel')) { e.target.closest('.clickRule').remove(); saveClicks(); }
+  });
+  ed.querySelector('[data-act="clickAdd"]').addEventListener('click', (e) => {
+    e.stopPropagation();
+    const rows = ed.querySelector('.clickRules');
+    if (rows.children.length >= 5) return toast('No máximo 5 regras por conta.');
+    const r = clickRow({ on: true }); rows.append(r); r.querySelector('.cWhen').focus();
+  }, true);
+  ed.querySelector('[data-act="clickRevive"]').addEventListener('click', async (e) => {
+    e.stopPropagation();
+    const rows = ed.querySelector('.clickRules');
+    if (readClicks(ed).some((c) => /caiu/i.test(c.when))) return toast('Essa regra já existe.');
+    if (rows.children.length >= 5) return toast('No máximo 5 regras por conta.');
+    rows.append(clickRow({ on: true, when: 'Você caiu', click: 'Renascer' }));
+    await saveClicks();
+    toast('Pronto: quando aparecer "Você caiu", o app clica em "Renascer".', true);
+  }, true);
+  ed.querySelector('[data-act="clickAll"]').addEventListener('click', async (e) => {
+    e.stopPropagation();
+    await saveClicks();
+    await cmd('autoClickGame', { id: ed.dataset.id });
+    toast('Regras copiadas para todas as contas deste jogo.', true);
+  }, true);
+}
+
 // ---------- Manter ativo (anti-AFK) ----------
 function fillKeep(box, s) {
   const k = s.keepAlive || { on: false, every: 5, mode: 'mouse', key: 'Shift' };

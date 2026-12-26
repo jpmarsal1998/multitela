@@ -193,6 +193,17 @@
             <label class="field"><span>&nbsp;</span><input class="siteFpsCustom" type="number" min="10" max="1000" placeholder="FPS" hidden></label>
           </div>
           <p class="hint siteFpsInfo"></p>
+          <div class="keepBox clickBox">
+            <b class="boxTitle">Clique automático</b>
+            <p class="hint">Quando o texto aparecer na tela, o app clica no botão sozinho (a cada 3 s, mesmo minimizada).</p>
+            <div class="clickRules"></div>
+            <div class="row">
+              <button data-act="clickAdd">+ Regra</button>
+              <button data-act="clickRevive" title="Quando aparecer &quot;Você caiu&quot;, clicar em &quot;Renascer&quot;">+ Renascer</button>
+            </div>
+            <button data-act="clickAll" class="clickAll" title="Copia estas regras para as outras contas do mesmo jogo">Usar em todas deste jogo</button>
+            <p class="hint clickInfo"></p>
+          </div>
           <div class="keepBox">
             <label class="check" title="Se ninguém mexer nesta conta por X minutos, o app mexe o mouse (ou aperta uma tecla) dentro do jogo para ele não te desconectar por inatividade. Não mexe no seu mouse.">
               <input type="checkbox" class="keepOn"> Manter ativo (anti-AFK)</label>

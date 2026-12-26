@@ -225,6 +225,15 @@ function remotePublic() {
   return { on: state.remote.on, port: state.remote.port, ...st, links, qr: link && remoteQr.url === link ? remoteQr.data : '' };
 }
 
+// Clique automático: "quando aparecer X, clicar em Y" (ex.: Você caiu -> Renascer).
+function cleanClicks(list) {
+  return (Array.isArray(list) ? list : []).slice(0, 5).map((c) => ({
+    on: c && c.on !== false,
+    when: String((c && c.when) || '').trim().slice(0, 60),
+    click: String((c && c.click) || '').trim().slice(0, 40)
+  })).filter((c) => c.when || c.click);
+}
+
 function cleanIcons(o) {
   const out = {};
   if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) {
@@ -304,6 +313,7 @@ function loadState() {
       fps: siteFpsChoice(s.fps), // '' = igual ao geral
       fpsCustom: clampFps(s.fpsCustom || 75),
       keepAlive: cleanKeep(s.keepAlive),
+      autoClick: cleanClicks(s.autoClick),
       winBounds: s.winBounds || null
     }))
   };
@@ -869,6 +879,93 @@ function createView(s) {
 // ~0,9 s depois do anterior. Todos carregando ao mesmo tempo travavam o PC no começo.
 // Uma conta sozinha abre na hora.
 let loadSlot = 0;
+// ---------- Clique automático ----------
+// A cada 3 s, nas contas com regras: se o texto "quando" está VISÍVEL na tela, acha o botão
+// com o texto "clicar em" e clica nele com o mouse (clique de verdade, igual ao seu).
+const clickInfo = {};  // id -> "Renascer: 3 cliques · último às 14:32"
+const clickState = {}; // id -> { [regra]: { last, times: [] , pausedUntil } }
+const CLICK_SCRIPT = (rules) => `(() => {
+  const norm = (x) => String(x || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/\\s+/g, ' ').trim().toLowerCase();
+  const rules = ${JSON.stringify(rules)};
+  const body = document.body;
+  if (!body) return null;
+  const all = norm(body.textContent);
+  const shown = (el) => {
+    if (!el || (el.checkVisibility && !el.checkVisibility({ opacityProperty: true, visibilityProperty: true }))) return null;
+    const r = el.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2 || r.bottom <= 0 || r.right <= 0 || r.top >= innerHeight || r.left >= innerWidth) return null;
+    return r;
+  };
+  for (let i = 0; i < rules.length; i++) {
+    const { when, click } = rules[i];
+    if (!all.includes(when)) continue;
+    // Elementos mais internos com o texto (pode aparecer em mais de um lugar, ex.: no chat).
+    const leaves = (el) => { const k = [...el.children].filter((c) => norm(c.textContent).includes(when)); return k.length ? k.flatMap(leaves) : [el]; };
+    for (const leaf of leaves(body)) {
+      if (leaf === body || !shown(leaf)) continue;
+      // O botão precisa estar na mesma caixa do texto (sobe no máx. 6 níveis, nunca a página inteira).
+      let box = leaf;
+      for (let d = 0; d < 6 && box && box !== body && box !== document.documentElement; d++, box = box.parentElement) {
+        const cands = [];
+        for (const b of box.querySelectorAll('button, a, [role=button], input[type=button], input[type=submit], [onclick], div, span, li')) {
+          const t = norm(b.tagName === 'INPUT' ? b.value : b.textContent);
+          if (!t || t.length > click.length + 12 || !(t === click || t.startsWith(click))) continue;
+          const plain = /^(DIV|SPAN|LI)$/.test(b.tagName);
+          if (plain && getComputedStyle(b).cursor !== 'pointer' && !b.closest('button, a, [role=button]')) continue;
+          const r = shown(b);
+          if (r) cands.push({ b, r, exact: t === click, area: r.width * r.height });
+        }
+        cands.sort((a, b) => (b.exact - a.exact) || (a.area - b.area));
+        for (const { b, r } of cands) {
+          const x = r.left + r.width / 2, y = r.top + r.height / 2;
+          const top = document.elementFromPoint(x, y);
+          if (top && (b.contains(top) || top.contains(b))) return { i, x, y, w: innerWidth };
+        }
+      }
+    }
+  }
+  return null;
+})()`;
+const normText = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+setInterval(async () => {
+  if (!state) return;
+  for (const s of state.sites) {
+    const rules = (s.autoClick || []).filter((c) => c.on && c.when && c.click);
+    if (!rules.length) continue;
+    const v = views.get(s.id);
+    if (!v || v.webContents.isDestroyed() || v.webContents.isLoadingMainFrame() || v.webContents.isCrashed()) continue;
+    const st = clickState[s.id] || (clickState[s.id] = {});
+    const now = Date.now();
+    // Regras em espera (acabou de clicar ou pausada por clicar demais) ficam de fora.
+    const ready = rules.filter((c) => { const k = st[c.when + '|' + c.click]; return !k || (now - k.last > 4000 && !(k.pausedUntil > now)); });
+    if (!ready.length) continue;
+    let hit = null;
+    try { hit = await v.webContents.executeJavaScript(CLICK_SCRIPT(ready.map((c) => ({ when: normText(c.when), click: normText(c.click) }))), false); } catch (_) { continue; }
+    if (!hit || !views.has(s.id)) continue;
+    const rule = ready[hit.i];
+    const wc = v.webContents;
+    const b = v.getBounds();
+    const k = (b.width || hit.w) / (hit.w || 1); // pixels da página -> pixels da tela da conta
+    const x = Math.round(hit.x * k), y = Math.round(hit.y * k);
+    wc.sendInputEvent({ type: 'mouseMove', x, y });
+    wc.sendInputEvent({ type: 'mouseDown', x, y, button: 'left', clickCount: 1 });
+    setTimeout(() => { if (!wc.isDestroyed()) wc.sendInputEvent({ type: 'mouseUp', x, y, button: 'left', clickCount: 1 }); }, 60);
+    const key = rule.when + '|' + rule.click;
+    const info = st[key] || (st[key] = { last: 0, times: [], total: 0 });
+    info.last = now; info.total++;
+    info.times = info.times.filter((t) => now - t < 600000).concat(now);
+    const hhmm = new Date(now).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    // Segurança: mais de 20 cliques em 10 min = algo errado (botão não some). Pausa 10 min.
+    if (info.times.length > 20) {
+      info.pausedUntil = now + 600000; info.times = [];
+      clickInfo[s.id] = `⚠ Clique automático pausado 10 min: "${rule.click}" não resolveu (clicou demais)`;
+    } else {
+      clickInfo[s.id] = `Clicou em "${rule.click}" ${info.total}× · último às ${hhmm}`;
+    }
+    sendState();
+  }
+}, 3000);
+
 // ---------- Manter ativo (anti-AFK) ----------
 const lastInput = {}; // id -> última vez que alguém (você ou o anti-AFK) mexeu na conta
 const keepInfo = {};  // id -> "Ativo: último movimento às 14:32"
@@ -1202,7 +1299,7 @@ function publicState() {
       // App pessoal: a senha do proxy aparece preenchida no editor (no disco continua criptografada).
       proxy: { ...s.proxy, pass: decrypt(s.proxy.pass), hasPass: !!s.proxy.pass },
       login: { ...s.login, pass: decrypt(s.login.pass), hasPass: !!s.login.pass },
-      ip: lastIp[s.id] || '', reconnect: reconnect[s.id]?.label || '', watch: watchLabel(s.id), loginStatus: loginStatus[s.id] || '', keepInfo: keepInfo[s.id] || ''
+      ip: lastIp[s.id] || '', reconnect: reconnect[s.id]?.label || '', watch: watchLabel(s.id), loginStatus: loginStatus[s.id] || '', keepInfo: keepInfo[s.id] || '', clickInfo: clickInfo[s.id] || ''
     })),
     soloId,
     remote: remotePublic(),
@@ -1432,7 +1529,7 @@ const commands = {
     for (let i = state.sites.length - 1; i >= 0; i--) if (state.sites[i].game === g) { at = i + 1; break; }
     state.sites.splice(at, 0, {
       id, name: String(name || '').trim() || String(count + 1), game: g, url: u, active: true, running: true, minimized: false,
-      muted: false, zoom: 1, autoFit: false, proxy: cleanProxy(), watchText: '', login: cleanLogin(), autoStart: true, light: false, keepAlive: cleanKeep(), winBounds: null
+      muted: false, zoom: 1, autoFit: false, proxy: cleanProxy(), watchText: '', login: cleanLogin(), autoStart: true, light: false, keepAlive: cleanKeep(), autoClick: [], winBounds: null
     });
   },
   addAccount({ game }) {
@@ -1607,6 +1704,17 @@ const commands = {
     s.keepAlive = cleanKeep({ on: on != null ? on : k.on, every: every ?? k.every, mode: mode ?? k.mode, key: key ?? k.key });
     if (s.keepAlive.on && !k.on) lastInput[s.id] = Date.now(); // primeira ação depois de X min
     if (!s.keepAlive.on) delete keepInfo[s.id];
+  },
+  autoClick({ id, rules }) {
+    const s = site(id); if (!s) return;
+    s.autoClick = cleanClicks(rules);
+    delete clickState[s.id];
+    if (!s.autoClick.some((c) => c.on && c.when && c.click)) delete clickInfo[s.id];
+  },
+  autoClickGame({ id }) {
+    // Copia as regras desta conta para as outras contas do mesmo jogo.
+    const s = site(id); if (!s) return;
+    for (const x of state.sites) if (x.game === s.game && x !== s) { x.autoClick = cleanClicks(s.autoClick); delete clickState[x.id]; }
   },
   keepAliveGame({ game, on }) {
     for (const s of state.sites) if (s.game === String(game)) commands.keepAlive({ id: s.id, on: !!on });
