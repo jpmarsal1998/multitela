@@ -108,6 +108,8 @@ e o celular só recebe a imagem e manda os toques. Bem leve para o celular.
   no botão da MESMA janelinha (o "você caiu" do chat não conta). Clique de mouse de verdade. Até 5 regras por conta;
   "Usar em todas deste jogo" copia para as outras contas. Se clicar mais de 20 vezes em 10 min sem resolver, pausa
   10 min e avisa. Não funciona se o botão for desenhado dentro do jogo (canvas) em vez de ser um botão da página.
+  1.14.1: procura também dentro de iframes e shadow DOM e aceita botões sem a "mãozinha". **Testar agora**
+  (com a tela aberta no jogo) mostra o que o app enxergou: se achou o texto, o botão, ou o que está atrapalhando.
   ⚠️ Alguns jogos proíbem automação nas regras: use por sua conta e risco.
 - **Manter ativo (anti-AFK)** (1.13.4), em Avançado ou no ⋯ da conta: se ninguém mexer na conta por 1–15 min,
   o app mexe o mouse dentro do jogo (ou aperta uma tecla: Shift, Espaço, setas, WASD), para o jogo não

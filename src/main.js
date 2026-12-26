@@ -881,56 +881,136 @@ function createView(s) {
 let loadSlot = 0;
 // ---------- Clique automático ----------
 // A cada 3 s, nas contas com regras: se o texto "quando" está VISÍVEL na tela, acha o botão
-// com o texto "clicar em" e clica nele com o mouse (clique de verdade, igual ao seu).
-const clickInfo = {};  // id -> "Renascer: 3 cliques · último às 14:32"
-const clickState = {}; // id -> { [regra]: { last, times: [] , pausedUntil } }
-const CLICK_SCRIPT = (rules) => `(() => {
-  const norm = (x) => String(x || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/\\s+/g, ' ').trim().toLowerCase();
-  const rules = ${JSON.stringify(rules)};
-  const body = document.body;
-  if (!body) return null;
-  const all = norm(body.textContent);
+// com o texto "clicar em" na mesma caixa e clica nele com o mouse (clique de verdade).
+// Procura também dentro de iframes e de "shadow DOM" (partes escondidas da página).
+const clickInfo = {};  // id -> "Clicou em Renascer 3× · último às 14:32"
+const clickState = {}; // id -> { [regra]: { last, times: [], total, pausedUntil } }
+
+// Roda DENTRO da página (cada frame). Devolve onde clicar ou, no modo teste, o que viu.
+function pageScan(rules, debug) {
+  const norm = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+  const hosts = (root) => { const out = []; for (const e of root.querySelectorAll('*')) if (e.shadowRoot) out.push(e); return out; };
+  const textOf = (el) => {
+    let t = el.textContent || '';
+    if (el.shadowRoot) t += ' ' + textOf(el.shadowRoot);
+    for (const h of hosts(el)) t += ' ' + textOf(h.shadowRoot);
+    return t;
+  };
+  const kids = (el) => (el.shadowRoot ? [...el.shadowRoot.children, ...el.children] : [...el.children]);
+  const allIn = (root) => { const out = [...root.querySelectorAll('*')]; for (const h of hosts(root)) out.push(...allIn(h.shadowRoot)); return out; };
+  const up = (el) => el.parentElement || (el.parentNode && el.parentNode.host) || null;
+  const inside = (a, b) => { for (let e = b; e; e = up(e)) if (e === a) return true; return false; }; // b dentro de a
+  const deepPoint = (x, y) => { let e = document.elementFromPoint(x, y); while (e && e.shadowRoot) { const i = e.shadowRoot.elementFromPoint(x, y); if (!i || i === e) break; e = i; } return e; };
   const shown = (el) => {
-    if (!el || (el.checkVisibility && !el.checkVisibility({ opacityProperty: true, visibilityProperty: true }))) return null;
+    if (!el || !el.getBoundingClientRect) return null;
+    if (el.checkVisibility && !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return null;
     const r = el.getBoundingClientRect();
     if (r.width < 2 || r.height < 2 || r.bottom <= 0 || r.right <= 0 || r.top >= innerHeight || r.left >= innerWidth) return null;
     return r;
   };
+  const body = document.body;
+  if (!body) return null;
+  const all = norm(textOf(body));
+  const rep = [];
   for (let i = 0; i < rules.length; i++) {
     const { when, click } = rules[i];
-    if (!all.includes(when)) continue;
+    const d = { when, found: all.includes(when), shown: 0, buttons: 0, covered: 0 };
+    rep.push(d);
+    if (!d.found) continue;
     // Elementos mais internos com o texto (pode aparecer em mais de um lugar, ex.: no chat).
-    const leaves = (el) => { const k = [...el.children].filter((c) => norm(c.textContent).includes(when)); return k.length ? k.flatMap(leaves) : [el]; };
+    const leaves = (el) => { const k = kids(el).filter((c) => norm(textOf(c)).includes(when)); return k.length ? k.flatMap(leaves) : [el]; };
     for (const leaf of leaves(body)) {
       if (leaf === body || !shown(leaf)) continue;
-      // O botão precisa estar na mesma caixa do texto (sobe no máx. 6 níveis, nunca a página inteira).
-      let box = leaf;
-      for (let d = 0; d < 6 && box && box !== body && box !== document.documentElement; d++, box = box.parentElement) {
+      d.shown++;
+      // O botão precisa estar na mesma caixa do texto (sobe no máx. 7 níveis, nunca a página inteira).
+      let box = up(leaf);
+      for (let n = 0; n < 7 && box && box !== body && box !== document.documentElement; n++, box = up(box)) {
         const cands = [];
-        for (const b of box.querySelectorAll('button, a, [role=button], input[type=button], input[type=submit], [onclick], div, span, li')) {
-          const t = norm(b.tagName === 'INPUT' ? b.value : b.textContent);
+        for (const b of allIn(box)) {
+          const t = norm(b.tagName === 'INPUT' ? b.value : textOf(b));
           if (!t || t.length > click.length + 12 || !(t === click || t.startsWith(click))) continue;
-          const plain = /^(DIV|SPAN|LI)$/.test(b.tagName);
-          if (plain && getComputedStyle(b).cursor !== 'pointer' && !b.closest('button, a, [role=button]')) continue;
           const r = shown(b);
-          if (r) cands.push({ b, r, exact: t === click, area: r.width * r.height });
+          if (!r) continue;
+          const btn = /^(BUTTON|A|INPUT)$/.test(b.tagName) || b.getAttribute('role') === 'button' || getComputedStyle(b).cursor === 'pointer';
+          cands.push({ b, r, exact: t === click, btn, area: r.width * r.height });
         }
-        cands.sort((a, b) => (b.exact - a.exact) || (a.area - b.area));
+        if (!cands.length) continue;
+        d.buttons = Math.max(d.buttons, cands.length);
+        cands.sort((a, b) => (b.exact - a.exact) || (b.btn - a.btn) || (a.area - b.area));
         for (const { b, r } of cands) {
           const x = r.left + r.width / 2, y = r.top + r.height / 2;
-          const top = document.elementFromPoint(x, y);
-          if (top && (b.contains(top) || top.contains(b))) return { i, x, y, w: innerWidth };
+          const top = deepPoint(x, y);
+          if (top && (inside(b, top) || inside(top, b))) {
+            if (debug) d.ok = (b.tagName + (b.className && typeof b.className === 'string' ? '.' + b.className.split(' ')[0] : '')).slice(0, 40);
+            else return { i, x, y, w: innerWidth };
+            break;
+          }
+          d.covered++;
         }
+        break;
       }
+      if (debug && d.ok) break;
+    }
+  }
+  return debug ? { url: location.host + location.pathname.slice(0, 30), rep } : null;
+}
+
+// Onde fica o iframe deste frame na página de cima (posição em pixels da página de cima).
+function frameOffsetScript(childUrl, childName) {
+  for (const f of document.querySelectorAll('iframe, frame')) {
+    let src = '';
+    try { src = new URL(f.getAttribute('src') || '', location.href).href; } catch (_) {}
+    if ((childName && f.name === childName) || src === childUrl || (src && childUrl.startsWith(src.split('#')[0]))) {
+      const r = f.getBoundingClientRect();
+      return { x: r.left + f.clientLeft, y: r.top + f.clientTop };
     }
   }
   return null;
-})()`;
+}
+
 const normText = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+const runIn = (frame, fn, ...args) => frame.executeJavaScript(`(${fn.toString()})(...${JSON.stringify(args)})`);
+
+// Procura em todos os frames da conta. Devolve { frame, hit } ou, no teste, o relatório.
+async function scanAccount(v, rules, debug) {
+  const wc = v.webContents;
+  const frames = wc.mainFrame.framesInSubtree.filter((f) => !f.detached && f.url && !f.url.startsWith('about:'));
+  const out = [];
+  for (const f of frames) {
+    let r = null;
+    try { r = await runIn(f, pageScan, rules, debug); } catch (_) { continue; }
+    if (debug) { if (r) out.push({ main: f === wc.mainFrame, ...r }); continue; }
+    if (r) return { frame: f, hit: r };
+  }
+  return debug ? out : null;
+}
+
+// Clique de mouse no ponto (pixels da página do frame) -> tela da conta.
+async function clickAt(v, frame, hit) {
+  const wc = v.webContents;
+  let x = hit.x, y = hit.y;
+  for (let f = frame; f && f.parent; f = f.parent) {
+    let o = null;
+    try { o = await runIn(f.parent, frameOffsetScript, f.url, f.name); } catch (_) {}
+    if (!o) return false;
+    x += o.x; y += o.y;
+  }
+  let mainW = hit.w;
+  if (frame !== wc.mainFrame) { try { mainW = await wc.mainFrame.executeJavaScript('innerWidth'); } catch (_) {} }
+  const b = v.getBounds();
+  const k = (b.width || mainW) / (mainW || 1); // pixels da página -> pixels da tela da conta
+  x = Math.round(x * k); y = Math.round(y * k);
+  wc.sendInputEvent({ type: 'mouseMove', x, y });
+  wc.sendInputEvent({ type: 'mouseDown', x, y, button: 'left', clickCount: 1 });
+  setTimeout(() => { if (!wc.isDestroyed()) wc.sendInputEvent({ type: 'mouseUp', x, y, button: 'left', clickCount: 1 }); }, 60);
+  return true;
+}
+
+const activeRules = (s) => (s.autoClick || []).filter((c) => c.on && c.when && c.click);
 setInterval(async () => {
   if (!state) return;
   for (const s of state.sites) {
-    const rules = (s.autoClick || []).filter((c) => c.on && c.when && c.click);
+    const rules = activeRules(s);
     if (!rules.length) continue;
     const v = views.get(s.id);
     if (!v || v.webContents.isDestroyed() || v.webContents.isLoadingMainFrame() || v.webContents.isCrashed()) continue;
@@ -939,17 +1019,11 @@ setInterval(async () => {
     // Regras em espera (acabou de clicar ou pausada por clicar demais) ficam de fora.
     const ready = rules.filter((c) => { const k = st[c.when + '|' + c.click]; return !k || (now - k.last > 4000 && !(k.pausedUntil > now)); });
     if (!ready.length) continue;
-    let hit = null;
-    try { hit = await v.webContents.executeJavaScript(CLICK_SCRIPT(ready.map((c) => ({ when: normText(c.when), click: normText(c.click) }))), false); } catch (_) { continue; }
-    if (!hit || !views.has(s.id)) continue;
-    const rule = ready[hit.i];
-    const wc = v.webContents;
-    const b = v.getBounds();
-    const k = (b.width || hit.w) / (hit.w || 1); // pixels da página -> pixels da tela da conta
-    const x = Math.round(hit.x * k), y = Math.round(hit.y * k);
-    wc.sendInputEvent({ type: 'mouseMove', x, y });
-    wc.sendInputEvent({ type: 'mouseDown', x, y, button: 'left', clickCount: 1 });
-    setTimeout(() => { if (!wc.isDestroyed()) wc.sendInputEvent({ type: 'mouseUp', x, y, button: 'left', clickCount: 1 }); }, 60);
+    let found = null;
+    try { found = await scanAccount(v, ready.map((c) => ({ when: normText(c.when), click: normText(c.click) })), false); } catch (_) { continue; }
+    if (!found || !views.has(s.id)) continue;
+    if (!(await clickAt(v, found.frame, found.hit))) continue;
+    const rule = ready[found.hit.i];
     const key = rule.when + '|' + rule.click;
     const info = st[key] || (st[key] = { last: 0, times: [], total: 0 });
     info.last = now; info.total++;
@@ -965,6 +1039,27 @@ setInterval(async () => {
     sendState();
   }
 }, 3000);
+
+// "Testar agora": diz o que o app enxerga na tela da conta (para achar o problema).
+async function clickTest(s) {
+  const v = views.get(s.id);
+  const rules = (s.autoClick || []).filter((c) => c.when && c.click);
+  if (!rules.length) return 'Teste: crie uma regra primeiro.';
+  if (!v || v.webContents.isDestroyed()) return 'Teste: a conta está em espera. Abra o jogo.';
+  const rep = await scanAccount(v, rules.map((c) => ({ when: normText(c.when), click: normText(c.click) })), true);
+  const lines = [];
+  rules.forEach((c, i) => {
+    const seen = rep.map((f) => ({ f, d: f.rep[i] })).filter((x) => x.d && x.d.found);
+    if (!seen.length) { lines.push(`"${c.when}": não achei esse texto na página (${rep.length} parte(s) lidas). Confira se está escrito igual, ou o jogo desenha a tela como imagem.`); return; }
+    const best = seen.find((x) => x.d.ok) || seen.find((x) => x.d.buttons) || seen.find((x) => x.d.shown) || seen[0];
+    const where = best.f.main ? '' : ` (dentro de ${best.f.url})`;
+    if (best.d.ok) lines.push(`✓ "${c.when}" → "${c.click}": achei os dois${where}. Clicaria em ${best.d.ok}.`);
+    else if (!best.d.shown) lines.push(`"${c.when}": o texto existe, mas não está aparecendo agora${where}. Teste com a tela aberta.`);
+    else if (!best.d.buttons) lines.push(`"${c.when}" aparece${where}, mas não achei o botão "${c.click}" perto dele. Confira o texto do botão.`);
+    else lines.push(`"${c.when}" e "${c.click}" aparecem${where}, mas tem algo por cima do botão (${best.d.covered}x).`);
+  });
+  return lines.join('\n');
+}
 
 // ---------- Manter ativo (anti-AFK) ----------
 const lastInput = {}; // id -> última vez que alguém (você ou o anti-AFK) mexeu na conta
@@ -1710,6 +1805,12 @@ const commands = {
     s.autoClick = cleanClicks(rules);
     delete clickState[s.id];
     if (!s.autoClick.some((c) => c.on && c.when && c.click)) delete clickInfo[s.id];
+  },
+  async clickTest({ id }) {
+    const s = site(id); if (!s) return;
+    clickInfo[s.id] = 'Testando…'; sendState();
+    try { clickInfo[s.id] = await clickTest(s); } catch (e) { clickInfo[s.id] = 'Teste falhou: ' + e.message; }
+    sendState();
   },
   autoClickGame({ id }) {
     // Copia as regras desta conta para as outras contas do mesmo jogo.

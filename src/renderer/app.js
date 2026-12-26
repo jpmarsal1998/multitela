@@ -492,6 +492,11 @@ function saveClicks() {
     await saveClicks();
     toast('Pronto: quando aparecer "Você caiu", o app clica em "Renascer".', true);
   }, true);
+  ed.querySelector('[data-act="clickTest"]').addEventListener('click', async (e) => {
+    e.stopPropagation();
+    await saveClicks();
+    await cmd('clickTest', { id: ed.dataset.id });
+  }, true);
   ed.querySelector('[data-act="clickAll"]').addEventListener('click', async (e) => {
     e.stopPropagation();
     await saveClicks();

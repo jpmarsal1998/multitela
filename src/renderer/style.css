@@ -257,3 +257,4 @@ h3 { font-size: 11px; color: var(--mute); text-transform: uppercase; letter-spac
 .clickRule span { grid-area: arrow; font-size: 11px; align-self: center; white-space: nowrap; }
 .clickRule .cClick { grid-area: click; }
 .clickBox .row button { white-space: nowrap; }
+.clickInfo { white-space: pre-line; }
