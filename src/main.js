@@ -1165,6 +1165,7 @@ setInterval(async () => {
     try { r = await runIn(wc.mainFrame, liveScan, L.channel); } catch (_) { continue; }
     if (!r || !views.has(s.id)) continue;
     const i = liveInfo[s.id] || (liveInfo[s.id] = { chests: 0, stall: 0, away: 0 });
+    const before = liveLabel(s.id);
     // Raid ou outro canal: espera 20 s e volta para o canal da conta.
     if (r.here && r.here !== L.channel) {
       i.away++;
@@ -1181,7 +1182,6 @@ setInterval(async () => {
       await clickAt(v, wc.mainFrame, { ...r.click, i: 0 });
       if (r.what === 'bau') i.chests++;
     }
-    const before = liveLabel(s.id);
     Object.assign(i, { live: r.live, playing: moving || (!r.paused && r.video), h: r.h, logged: r.logged });
     if (r.points != null) { i.points = r.points; if (i.start == null) i.start = r.points; }
     if (liveLabel(s.id) !== before) changed = true;
