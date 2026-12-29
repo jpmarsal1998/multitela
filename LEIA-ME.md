@@ -39,6 +39,19 @@ e o celular só recebe a imagem e manda os toques. Bem leve para o celular.
 - **Fora de casa**: instale o Tailscale (grátis) no PC e no celular, mesma conta; o MultiTela mostra o segundo link.
 - Segurança: só entra quem tem o código do QR. "Trocar código" derruba quem estiver conectado. Um aparelho por vez.
 
+## Lives para ganhar pontos (1.15)
+Deixe lives da Twitch ou da Kick abertas gastando pouco, para acumular pontos de canal.
+- Adicionar conta → **Live (Twitch / Kick)**: escolha a plataforma, digite o canal (ou cole o link) → **+ Live**.
+  As lives ficam juntas no "jogo" **Lives**. Na primeira vez, entre na sua conta dentro do painel.
+- Cada live: qualidade **160p**, **sem som** (só no app; para a Twitch o player continua ligado), 30 FPS.
+- **Baú de pontos da Twitch**: o app clica sozinho quando aparece (clique de verdade). Conta os baús (🎁).
+- Mostra **🔴 Ao vivo / ⚫ Offline**, a qualidade, os **pontos** e quanto ganhou desde que abriu (+50).
+- Se a live **pausar**, volta a tocar; se o **vídeo travar** por 1 min, recarrega; depois de um **raid**,
+  volta para o canal da conta em ~20 s. Aviso de conteúdo adulto da Twitch é aceito sozinho.
+- Cada live pode ter uma conta diferente (login separado), como as contas dos jogos.
+- Kick: a qualidade baixa e a leitura de pontos podem não funcionar em todos os canais (a Kick muda muito).
+- Drops (prêmios de jogos) com troca automática de canal: ainda não.
+
 ## Contas por jogo (barra lateral)
 - Cole o endereço do jogo (opcional: nome do jogo e da conta) e clique **+ Adicionar conta**.
 - As contas ficam agrupadas por jogo, com "N jogando · M salvas".

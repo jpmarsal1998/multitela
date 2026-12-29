@@ -64,6 +64,7 @@ function subline(s) {
   const st = status(s);
   if (st.cls === 'warn') return { warn: st.text };
   if (!s.running) return { text: 'Em espera · clique para abrir' };
+  if (s.live && s.live.label) return { text: s.live.label };
   const parts = [];
   if (s.minimized) parts.push('Minimizado');
   else if (!s.active) parts.push('Fora da tela');
@@ -827,7 +828,7 @@ function renderPanes() {
       bar.querySelector('.pname').textContent = currentGame() || games().length < 2 ? s.name : `${s.name} · ${s.game}`;
       bar.querySelector('.pname').title = `${s.game} · ${s.name} (clique para selecionar, duplo clique para ampliar)`;
       const f = memory.fps?.[s.id];
-      bar.querySelector('.meta').textContent = [s.light ? 'leve' : '', f ? f + ' fps' : '', s.zoom !== 1 ? Math.round(s.zoom * 100) + '%' : ''].filter(Boolean).join(' · ');
+      bar.querySelector('.meta').textContent = [s.live && s.live.label ? s.live.label : '', s.light ? 'leve' : '', f ? f + ' fps' : '', s.zoom !== 1 ? Math.round(s.zoom * 100) + '%' : ''].filter(Boolean).join(' · ');
       bar.querySelector('.warnTxt').textContent = w;
       bar.querySelector('.warnTxt').title = w;
       setIcon(bar.querySelector('.mute'), s.muted ? 'mute' : 'sound');
@@ -1074,6 +1075,16 @@ $('railSettings').addEventListener('click', () => showPage(page === 'settings' ?
 $('railAlerts').addEventListener('click', () => showPage(page === 'alerts' ? 'list' : 'alerts'));
 $('toggleSidebar').addEventListener('click', () => cmd('sidebar'));
 
+$('liveForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const ch = $('liveCh').value.trim();
+  if (!ch) return;
+  if (!/(twitch\.tv|kick\.com)\/[\w.-]{2,}/i.test(ch) && !/^@?[\w.-]{2,40}$/.test(ch)) return toast('Confira o nome do canal: só letras, números e _ (ou cole o link).');
+  await cmd('addLive', { platform: $('livePf').value, channel: ch });
+  $('liveCh').value = '';
+  toast('Live adicionada. Na primeira vez, entre na sua conta da ' + ($('livePf').value === 'kick' ? 'Kick' : 'Twitch') + ' dentro do painel.', true);
+  showPage('list');
+});
 $('addForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   await cmd('add', { name: $('addName').value, url: $('addUrl').value, game: $('addGame').value });

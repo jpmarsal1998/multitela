@@ -105,6 +105,15 @@
         <button type="submit" class="primary wide">Adicionar</button>
         <div id="quickAdd" class="quick"></div>
       </form>
+      <form id="liveForm" class="pad liveForm" autocomplete="off">
+        <strong>Live (Twitch / Kick)</strong>
+        <p class="hint">Deixa a live aberta em 160p, sem som, e pega o baú de pontos da Twitch sozinho. Entre na sua conta dentro do painel uma vez.</p>
+        <div class="row">
+          <select id="livePf"><option value="twitch">Twitch</option><option value="kick">Kick</option></select>
+          <input id="liveCh" placeholder="Canal ou link" maxlength="80" required>
+        </div>
+        <button type="submit" class="primary wide">+ Live</button>
+      </form>
     </section>
 
     <!-- Página: editar conta -->

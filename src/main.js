@@ -818,7 +818,14 @@ function createView(s) {
   wc.on('did-start-navigation', (d) => {
     if (d && d.isMainFrame && !d.isSameDocument) { view.pageReady = false; view.emu = null; }
   });
-  wc.on('dom-ready', () => { view.pageReady = true; view.emu = null; applyZoom(site(s.id) || s, view); });
+  wc.on('dom-ready', () => {
+    view.pageReady = true; view.emu = null; applyZoom(site(s.id) || s, view);
+    // Live: grava a qualidade mínima; na primeira vez recarrega para o player já abrir em 160p.
+    const cur = site(s.id);
+    if (cur && liveOf(cur.url) && liveOf(wc.getURL())) {
+      runIn(wc.mainFrame, livePrep).then((changed) => { if (changed && !view.livePrepped) { view.livePrepped = true; wc.reload(); } }).catch(() => {});
+    }
+  });
   wc.on('did-finish-load', () => { view.pageReady = true; applyZoom(site(s.id) || s, view); });
   wc.on('render-process-gone', () => { view.pageReady = false; view.emu = null; });
   wc.on('page-favicon-updated', (_e, icons) => saveGameIcon(s.id, icons));
@@ -1060,6 +1067,127 @@ async function clickTest(s) {
   });
   return lines.join('\n');
 }
+
+// ---------- Lives (Twitch e Kick) ----------
+// Conta cujo endereço é um canal da Twitch/Kick vira "live": qualidade mínima (160p),
+// sem som no app, baú de pontos resgatado sozinho, volta a tocar se pausar, volta ao
+// canal depois de um raid e recarrega se o vídeo travar. Mostra pontos e status.
+const LIVE_SKIP = /^(directory|videos|settings|subscriptions|inventory|drops|wallet|search|downloads|turbo|p|u|categories|browse|following)$/i;
+function liveOf(url) {
+  let u; try { u = new URL(url); } catch (_) { return null; }
+  const host = u.hostname.replace(/^www\.|^m\./, '');
+  const platform = host === 'twitch.tv' ? 'twitch' : host === 'kick.com' ? 'kick' : '';
+  const channel = (u.pathname.split('/')[1] || '').toLowerCase();
+  if (!platform || !channel || LIVE_SKIP.test(channel)) return null;
+  return { platform, channel };
+}
+const liveInfo = {}; // id -> { live, playing, points, start, chests, h, note }
+
+// Antes do player abrir: pede a menor qualidade (a Twitch lê isso do armazenamento da página).
+function livePrep() {
+  try {
+    const want = location.hostname.endsWith('twitch.tv')
+      ? { 'video-quality': JSON.stringify({ default: '160p30' }), 'video-muted': JSON.stringify({ default: false }) }
+      : { stream_quality: '160' };
+    let changed = false;
+    for (const [k, v] of Object.entries(want)) if (localStorage.getItem(k) !== v) { localStorage.setItem(k, v); changed = true; }
+    return changed;
+  } catch (_) { return false; }
+}
+
+// Roda na página da live a cada 10 s. Não clica nada: devolve o que viu e onde clicar.
+function liveScan(channel) {
+  const $ = (s) => document.querySelector(s);
+  // Visível = o centro do elemento está dentro da tela (onde o clique vai cair).
+  const vis = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); const x = r.left + r.width / 2, y = r.top + r.height / 2; return r.width > 2 && r.height > 2 && x > 0 && y > 0 && x < innerWidth && y < innerHeight ? r : null; };
+  const twitch = location.hostname.endsWith('twitch.tv');
+  const here = (location.pathname.split('/')[1] || '').toLowerCase();
+  const v = [...document.querySelectorAll('video')].sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight)[0];
+  const out = { here, video: !!v, paused: v ? v.paused : true, time: v ? v.currentTime : 0, h: v ? v.videoHeight : 0, click: null, what: '' };
+  const num = (t) => {
+    const m = /([\d.,]+)\s*(mil|k|m)?/i.exec(String(t || '').replace(/\s/g, ''));
+    if (!m) return null;
+    let n = Number(m[1].replace(/[.,](?=\d{3}\b)/g, '').replace(',', '.'));
+    if (/k|mil/i.test(m[2] || '')) n *= 1000; else if (/m/i.test(m[2] || '')) n *= 1e6;
+    return Math.round(n);
+  };
+  if (twitch) {
+    out.live = !!$('[data-a-target="animated-channel-viewers-count"], .live-indicator-container, .tw-channel-status-text-indicator, [data-a-target="player-live-indicator"]')
+      && !$('.channel-status-info--offline');
+    const bal = $('[data-test-selector="copo-balance-string"]');
+    out.points = bal ? num(bal.textContent) : null;
+    out.logged = !$('[data-a-target="login-button"]');
+    // Baú de bônus, avisos de conteúdo e "assistir": o app clica com o mouse.
+    const targets = [
+      ['bau', '.claimable-bonus__icon, [aria-label="Claim Bonus"], [aria-label="Resgatar bônus"], [aria-label="Resgatar Bônus"], .community-points-summary button[aria-label*="onus"]'],
+      ['aviso', '[data-a-target="content-classification-gate-overlay-start-watching-button"], [data-a-target="player-overlay-mature-accept"]']
+    ];
+    for (const [what, sel] of targets) {
+      if (!sel) continue;
+      const el = $(sel);
+      const r = vis(el);
+      if (r) { out.click = { x: r.left + r.width / 2, y: r.top + r.height / 2, w: innerWidth }; out.what = what; break; }
+    }
+    // Pausada: manda tocar direto (a página permite tocar sem clique).
+    if (v && v.paused && out.live && out.what !== 'aviso') { try { v.play().catch(() => {}); if (!out.what) out.what = 'play'; } catch (_) {} }
+  } else {
+    out.live = !!v && !$('[class*="offline" i]') && (v.readyState > 1 || !v.paused);
+    out.logged = !![...document.querySelectorAll('button')].every((b) => !/^(entrar|log in|login|sign up|cadastr)/i.test((b.textContent || '').trim()));
+    // Pontos da Kick (quando aparecem na página do canal).
+    const p = [...document.querySelectorAll('button, span, div')].find((e) => e.children.length < 3 && /^[\d.,]+\s*(k|mil)?\s*(pts|pontos|points)$/i.test((e.textContent || '').trim()));
+    out.points = p ? num(p.textContent) : null;
+    if (v && v.paused && out.live) { try { v.play(); out.what = 'play'; } catch (_) {} }
+  }
+  return out;
+}
+
+const fmtPts = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + ' mi' : n >= 1e4 ? (n / 1000).toFixed(1).replace('.', ',') + ' mil' : n.toLocaleString('pt-BR'));
+function liveLabel(id) {
+  const i = liveInfo[id];
+  if (!i) return '';
+  const parts = [i.live ? (i.playing ? '🔴 Ao vivo' : '⏸ Ao vivo (parado)') : '⚫ Offline'];
+  if (i.h) parts.push(i.h + 'p');
+  if (i.points != null) parts.push(fmtPts(i.points) + ' pts' + (i.start != null && i.points > i.start ? ` (+${fmtPts(i.points - i.start)})` : ''));
+  if (i.chests) parts.push(`🎁 ${i.chests}×`);
+  if (i.logged === false) parts.push('sem login');
+  return parts.join(' · ');
+}
+
+setInterval(async () => {
+  if (!state) return;
+  let changed = false;
+  for (const s of state.sites) {
+    const L = liveOf(s.url);
+    const v = views.get(s.id);
+    if (!L || !v || v.webContents.isDestroyed() || v.webContents.isLoadingMainFrame() || v.webContents.isCrashed()) continue;
+    const wc = v.webContents;
+    let r;
+    try { r = await runIn(wc.mainFrame, liveScan, L.channel); } catch (_) { continue; }
+    if (!r || !views.has(s.id)) continue;
+    const i = liveInfo[s.id] || (liveInfo[s.id] = { chests: 0, stall: 0, away: 0 });
+    // Raid ou outro canal: espera 20 s e volta para o canal da conta.
+    if (r.here && r.here !== L.channel) {
+      i.away++;
+      if (i.away >= 2) { i.away = 0; wc.loadURL(s.url).catch(() => {}); i.note = 'voltou ao canal'; }
+      continue;
+    }
+    i.away = 0;
+    // Vídeo parado no mesmo ponto por 1 min estando ao vivo: recarrega.
+    const moving = r.video && !r.paused && Math.abs(r.time - (i.time || 0)) > 0.5;
+    i.stall = r.live && r.video && !r.paused && !moving ? i.stall + 1 : 0;
+    i.time = r.time;
+    if (i.stall >= 6) { i.stall = 0; wc.reload(); i.note = 'vídeo travou, recarregou'; }
+    if (r.click) {
+      await clickAt(v, wc.mainFrame, { ...r.click, i: 0 });
+      if (r.what === 'bau') i.chests++;
+    }
+    const before = liveLabel(s.id);
+    Object.assign(i, { live: r.live, playing: moving || (!r.paused && r.video), h: r.h, logged: r.logged });
+    if (r.points != null) { i.points = r.points; if (i.start == null) i.start = r.points; }
+    if (liveLabel(s.id) !== before) changed = true;
+  }
+  if (changed) sendState();
+}, 10000);
 
 // ---------- Manter ativo (anti-AFK) ----------
 const lastInput = {}; // id -> última vez que alguém (você ou o anti-AFK) mexeu na conta
@@ -1394,7 +1522,7 @@ function publicState() {
       // App pessoal: a senha do proxy aparece preenchida no editor (no disco continua criptografada).
       proxy: { ...s.proxy, pass: decrypt(s.proxy.pass), hasPass: !!s.proxy.pass },
       login: { ...s.login, pass: decrypt(s.login.pass), hasPass: !!s.login.pass },
-      ip: lastIp[s.id] || '', reconnect: reconnect[s.id]?.label || '', watch: watchLabel(s.id), loginStatus: loginStatus[s.id] || '', keepInfo: keepInfo[s.id] || '', clickInfo: clickInfo[s.id] || ''
+      ip: lastIp[s.id] || '', reconnect: reconnect[s.id]?.label || '', watch: watchLabel(s.id), loginStatus: loginStatus[s.id] || '', keepInfo: keepInfo[s.id] || '', clickInfo: clickInfo[s.id] || '', live: liveOf(s.url) ? { ...liveOf(s.url), label: liveLabel(s.id) } : null
     })),
     soloId,
     remote: remotePublic(),
@@ -1616,6 +1744,7 @@ const commands = {
   add({ name, url, game }) {
     const u = normalizeUrl(url);
     try { new URL(u); } catch (_) { return; }
+    if (liveOf(u) && !game) return commands.addLive({ channel: u });
     const g = String(game || '').trim() || state.sites.find((x) => gameFromUrl(x.url) === gameFromUrl(u))?.game || gameFromUrl(u);
     const count = state.sites.filter((x) => x.game === g).length;
     const id = 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -1819,6 +1948,23 @@ const commands = {
   },
   keepAliveGame({ game, on }) {
     for (const s of state.sites) if (s.game === String(game)) commands.keepAlive({ id: s.id, on: !!on });
+  },
+  addLive({ platform, channel }) {
+    // Aceita nome do canal ou link (twitch.tv/canal, kick.com/canal).
+    let c = String(channel || '').trim();
+    const fromLink = liveOf(/^https?:/i.test(c) ? c : /\b(twitch\.tv|kick\.com)\//i.test(c) ? 'https://' + c : '');
+    const pf = fromLink ? fromLink.platform : platform === 'kick' ? 'kick' : 'twitch';
+    c = fromLink ? fromLink.channel : c.replace(/^@/, '').toLowerCase();
+    if (!/^[a-z0-9_.-]{2,40}$/i.test(c)) return;
+    const url = pf === 'twitch' ? `https://www.twitch.tv/${c}` : `https://kick.com/${c}`;
+    if (state.sites.some((x) => liveOf(x.url) && liveOf(x.url).platform === pf && liveOf(x.url).channel === c)) return;
+    const id = 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    state.sites.push({
+      id, name: `${pf === 'twitch' ? 'Twitch' : 'Kick'} · ${c}`, url, game: 'Lives',
+      active: true, running: true, minimized: false, muted: true, zoom: 1, autoFit: false, proxy: cleanProxy(), watchText: '',
+      login: cleanLogin(), autoStart: true, light: false, fps: '30', fpsCustom: 30, keepAlive: cleanKeep(), autoClick: [], winBounds: null
+    });
+    if (state.viewGame) state.viewGame = 'Lives'; // mostra a aba das lives
   },
   remoteOn({ on }) { state.remote.on = !!on; remote.apply(); },
   remotePort({ port }) {
