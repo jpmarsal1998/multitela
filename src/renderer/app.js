@@ -383,6 +383,7 @@ function fillForm(box, s) {
   siteFpsHint(box, s.fps, s.fpsCustom);
   fillKeep(box, s);
   fillClicks(box, s);
+  fillLive(box, s);
   q('.lAuto').checked = s.login.auto;
   q('.lUser').value = s.login.user;
   q('.lPass').value = s.login.pass || '';
@@ -437,6 +438,7 @@ function renderEditor() {
   ed.querySelector('.lStatus').textContent = s.loginStatus || (s.login.hasPass ? (s.login.auto ? 'Senha salva. Entra sozinho quando a tela de login aparecer.' : 'Senha salva.') : '');
   fillKeep(ed, s);
   fillClickInfo(ed, s);
+  fillLive(ed, s);
 }
 $('editor').querySelector('.pType').addEventListener('change', () => updateProxyFields($('editor')));
 $('editor').querySelector('.siteFps').addEventListener('change', (e) => {
@@ -445,6 +447,20 @@ $('editor').querySelector('.siteFps').addEventListener('change', (e) => {
   siteFpsHint(ed, e.target.value, ed.querySelector('.siteFpsCustom').value);
   cmd('siteFps', { id: ed.dataset.id, value: e.target.value, custom: ed.querySelector('.siteFpsCustom').value || 60 });
 });
+// ---------- Histórico da live ----------
+function fillLive(box, s) {
+  const b = box.querySelector('.liveBox');
+  b.hidden = !s.live;
+  if (!s.live) return;
+  box.querySelector('.liveSum').textContent = (s.live.label || 'Ainda abrindo…') + (s.running ? '' : ' · em espera');
+  const ev = (s.live.events || []).slice().reverse();
+  box.querySelector('.liveEvents').replaceChildren(...(ev.length ? ev : [{ at: '', text: 'Nada ainda. Aqui aparece quando a live começa/termina, baús, quedas e se o PC dormiu.' }]).map((e) => {
+    const li = el('li', /^⚠/.test(e.text) ? 'warn' : null);
+    li.append(el('b', null, e.at), el('span', null, e.text));
+    return li;
+  }));
+}
+
 // ---------- Clique automático ----------
 function clickRow(c) {
   const li = document.createElement('div');
@@ -580,6 +596,7 @@ function renderRemote() {
   $('remoteStatus').textContent = r.connected ? `📱 ${r.device} conectado${s ? ' · vendo ' + s.name : ''}` : 'Nenhum celular conectado.';
 }
 $('sbPhone').addEventListener('click', () => showPage('settings'));
+$('keepAwake').addEventListener('change', (e) => cmd('keepAwake', { on: e.target.checked }));
 $('remoteOn').addEventListener('change', (e) => cmd('remoteOn', { on: e.target.checked }));
 $('remotePort').addEventListener('change', (e) => cmd('remotePort', { port: Number(e.target.value) }));
 $('remoteNew').addEventListener('click', () => cmd('remoteNewCode'));
@@ -590,6 +607,8 @@ $('remoteCopy').addEventListener('click', () => {
 
 function renderSettings() {
   const act = document.activeElement;
+  $('keepAwake').checked = state.keepAwake !== false;
+  $('awakeInfo').textContent = state.awake ? 'Ativo agora: o PC não vai dormir.' : state.keepAwake !== false ? 'Nada rodando que precise do PC acordado.' : '';
   renderRemote();
   for (const b of document.querySelectorAll('.presets button')) b.classList.toggle('on', b.dataset.preset === presetNow());
   $('rightClickFocus').checked = state.rightClickFocus;
@@ -907,6 +926,7 @@ function accountMenuItems(s) {
     { id: 'mute', label: 'Sem som', type: 'checkbox', checked: !!s.muted },
     { id: 'keep', label: 'Manter ativo (anti-AFK)', type: 'checkbox', checked: !!(s.keepAlive && s.keepAlive.on) },
     { type: 'separator' },
+    ...(s.live ? [{ id: 'liveHist', label: 'Histórico da live…' }] : []),
     { id: 'edit', label: 'Editar conta…' },
     { id: 'editLogin', label: 'Login automático…' },
     { id: 'editProxy', label: 'Proxy…' },
@@ -925,6 +945,7 @@ async function openMenu(id) {
   const r = await multitela.menu(accountMenuItems(s));
   if (!r) return;
   if (r === 'edit') return openEditor(id, 'geral');
+  if (r === 'liveHist') return openEditor(id, 'avancado');
   if (r === 'editLogin') return openEditor(id, 'login');
   if (r === 'editProxy') return openEditor(id, 'proxy');
   if (r === 'testIp') { openEditor(id, 'proxy'); return cmd('testIp', { id }); }

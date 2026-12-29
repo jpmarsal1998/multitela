@@ -283,6 +283,7 @@ function loadState() {
     fpsLock: !!data.fpsLock,            // fixar: exato, sem depender do monitor
     manyCap: data.manyCap !== false,
     remote: cleanRemote(data.remote),     // acesso pelo celular
+    keepAwake: data.keepAwake !== false,  // não deixar o PC dormir com live/anti-AFK rodando
     joinFrames: data.joinFrames !== false, // anúncios/iframes no processo do jogo (precisa reiniciar)    // Automático com 2 telas ou mais: no máximo 60 FPS
     hiddenFps: data.hiddenFps === 'leve' ? 'leve' : [0, 10, 30, 60].includes(Number(data.hiddenFps)) ? Number(data.hiddenFps) : 'leve', // jogos escondidos ('leve' = modo leve, 0 = igual)
     monitorHz: Number(data.monitorHz) || 60,
@@ -1159,6 +1160,12 @@ function liveScan(channel) {
 }
 
 const fmtPts = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + ' mi' : n >= 1e4 ? (n / 1000).toFixed(1).replace('.', ',') + ' mil' : n.toLocaleString('pt-BR'));
+const hhmm = (t) => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+const fmtDur = (ms) => { const m = Math.floor(ms / 60000); return m >= 60 ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}` : `${m} min`; };
+// Histórico da live (últimos 40 acontecimentos), para entender o que houve durante a noite.
+function liveEvent(i, text, t) {
+  i.events = (i.events || []).concat({ t: t || Date.now(), text }).slice(-40);
+}
 function liveLabel(id) {
   const i = liveInfo[id];
   if (!i) return '';
@@ -1166,13 +1173,24 @@ function liveLabel(id) {
   if (i.h) parts.push(i.h + 'p');
   if (i.points != null) parts.push(fmtPts(i.points) + ' pts' + (i.start != null && i.points > i.start ? ` (+${fmtPts(i.points - i.start)})` : ''));
   if (i.chests) parts.push(`🎁 ${i.chests}×`);
+  if (i.watched >= 60000) parts.push('⏱ ' + fmtDur(i.watched));
   if (i.logged === false) parts.push('sem login');
   return parts.join(' · ');
 }
 
+let liveTick = 0;
 setInterval(async () => {
   if (!state) return;
   let changed = false;
+  // O relógio pulou (PC dormiu/travou): anota em todas as lives abertas.
+  const now = Date.now();
+  if (liveTick && now - liveTick > 90000) {
+    for (const s of state.sites) if (liveOf(s.url) && liveInfo[s.id]) {
+      liveEvent(liveInfo[s.id], `⚠ O PC ficou parado das ${hhmm(liveTick)} às ${hhmm(now)} (dormiu ou travou): nesse tempo a live não contou`, now);
+      changed = true;
+    }
+  }
+  liveTick = now;
   for (const s of state.sites) {
     const L = liveOf(s.url);
     const v = views.get(s.id);
@@ -1186,7 +1204,7 @@ setInterval(async () => {
     // Raid ou outro canal: espera 20 s e volta para o canal da conta.
     if (r.here && r.here !== L.channel) {
       i.away++;
-      if (i.away >= 2) { i.away = 0; wc.loadURL(s.url).catch(() => {}); i.note = 'voltou ao canal'; }
+      if (i.away >= 2) { i.away = 0; wc.loadURL(s.url).catch(() => {}); liveEvent(i, `Raid/outro canal (${r.here}): voltei para ${L.channel}`); changed = true; }
       continue;
     }
     i.away = 0;
@@ -1194,20 +1212,60 @@ setInterval(async () => {
     const moving = r.video && !r.paused && Math.abs(r.time - (i.time || 0)) > 0.5;
     i.stall = r.live && r.video && !r.paused && !moving ? i.stall + 1 : 0;
     i.time = r.time;
-    if (i.stall >= 6) { i.stall = 0; wc.reload(); i.note = 'vídeo travou, recarregou'; }
+    if (i.stall >= 6) { i.stall = 0; wc.reload(); liveEvent(i, 'O vídeo travou: recarreguei'); changed = true; }
+    // Mudanças que valem anotar.
+    if (i.live !== undefined && r.live !== i.live) liveEvent(i, r.live ? '🔴 A live começou' : '⚫ A live terminou (offline: não conta pontos)');
+    if (i.live === undefined) liveEvent(i, r.live ? '🔴 Abri a live (ao vivo)' : '⚫ Abri a live (offline)');
+    if (i.logged !== false && r.logged === false) liveEvent(i, '⚠ Sem login: entre na sua conta no painel, senão não conta');
     // Menu de qualidade da Kick: no máx. 6 tentativas por vídeo (não fica clicando à toa).
     if (r.h && r.h <= 200) i.qTries = 0;
     if (r.click && (r.what === 'menu' || r.what === 'qualidade') && (i.qTries = (i.qTries || 0) + 1) > 6) r.click = null;
     if (r.click) {
       await clickAt(v, wc.mainFrame, { ...r.click, i: 0 });
-      if (r.what === 'bau') i.chests++;
+      if (r.what === 'bau') { i.chests++; liveEvent(i, '🎁 Peguei o baú de pontos'); }
     }
-    Object.assign(i, { live: r.live, playing: moving || (!r.paused && r.video), h: r.h, logged: r.logged });
-    if (r.points != null) { i.points = r.points; if (i.start == null) i.start = r.points; }
+    const playing = !!(moving || (!r.paused && r.video));
+    if (r.live && playing) i.watched = (i.watched || 0) + 10000; // tempo assistindo ao vivo
+    Object.assign(i, { live: r.live, playing, h: r.h, logged: r.logged });
+    if (r.points != null) {
+      if (i.points == null || r.points > i.points) i.ptsAt = now;
+      i.points = r.points; if (i.start == null) i.start = r.points;
+    }
+    // Ao vivo, tocando e logado, mas os pontos não sobem há 30 min: avisa uma vez.
+    if (r.live && playing && r.logged && i.ptsAt && now - i.ptsAt > 1800000 && !i.ptsWarned) { i.ptsWarned = true; liveEvent(i, '⚠ Ao vivo há 30 min e os pontos não subiram'); }
+    if (i.ptsAt && now - i.ptsAt < 60000) i.ptsWarned = false;
     if (liveLabel(s.id) !== before) changed = true;
   }
   if (changed) sendState();
 }, 10000);
+
+// ---------- Não deixar o PC dormir ----------
+// Com live, anti-AFK ou clique automático rodando, pede ao Windows para não suspender o PC
+// (a tela pode apagar normalmente). Ao acordar de uma suspensão, recarrega as lives.
+let awakeId = null;
+function needsAwake() {
+  return !!state && state.keepAwake && state.sites.some((s) => views.has(s.id) && (liveOf(s.url) || (s.keepAlive && s.keepAlive.on) || activeRules(s).length));
+}
+function updateAwake() {
+  const { powerSaveBlocker } = require('electron');
+  const want = needsAwake();
+  if (want && (awakeId == null || !powerSaveBlocker.isStarted(awakeId))) awakeId = powerSaveBlocker.start('prevent-app-suspension');
+  else if (!want && awakeId != null) { if (powerSaveBlocker.isStarted(awakeId)) powerSaveBlocker.stop(awakeId); awakeId = null; }
+}
+setInterval(() => { try { updateAwake(); } catch (_) {} }, 20000);
+app.whenReady().then(() => {
+  const { powerMonitor } = require('electron');
+  const note = (text) => { for (const s of state ? state.sites : []) if (liveOf(s.url) && liveInfo[s.id]) liveEvent(liveInfo[s.id], text); };
+  powerMonitor.on('suspend', () => { note(`💤 O Windows colocou o PC para dormir às ${hhmm(Date.now())}`); liveTick = 0; });
+  powerMonitor.on('resume', () => {
+    note(`☀ O PC acordou às ${hhmm(Date.now())}: recarreguei a live`);
+    liveTick = 0;
+    setTimeout(() => {
+      for (const s of state ? state.sites : []) { const v = views.get(s.id); if (liveOf(s.url) && v && !v.webContents.isDestroyed()) v.webContents.reload(); }
+      sendState();
+    }, 5000);
+  });
+});
 
 // ---------- Manter ativo (anti-AFK) ----------
 const lastInput = {}; // id -> última vez que alguém (você ou o anti-AFK) mexeu na conta
@@ -1542,9 +1600,10 @@ function publicState() {
       // App pessoal: a senha do proxy aparece preenchida no editor (no disco continua criptografada).
       proxy: { ...s.proxy, pass: decrypt(s.proxy.pass), hasPass: !!s.proxy.pass },
       login: { ...s.login, pass: decrypt(s.login.pass), hasPass: !!s.login.pass },
-      ip: lastIp[s.id] || '', reconnect: reconnect[s.id]?.label || '', watch: watchLabel(s.id), loginStatus: loginStatus[s.id] || '', keepInfo: keepInfo[s.id] || '', clickInfo: clickInfo[s.id] || '', live: liveOf(s.url) ? { ...liveOf(s.url), label: liveLabel(s.id) } : null
+      ip: lastIp[s.id] || '', reconnect: reconnect[s.id]?.label || '', watch: watchLabel(s.id), loginStatus: loginStatus[s.id] || '', keepInfo: keepInfo[s.id] || '', clickInfo: clickInfo[s.id] || '', live: liveOf(s.url) ? { ...liveOf(s.url), label: liveLabel(s.id), events: (liveInfo[s.id] && liveInfo[s.id].events || []).map((e) => ({ at: hhmm(e.t), text: e.text })), watched: liveInfo[s.id] ? fmtDur(liveInfo[s.id].watched || 0) : '' } : null
     })),
     soloId,
+    awake: awakeId != null,
     remote: remotePublic(),
     diagOpen: !!(diagWin && !diagWin.isDestroyed()),
     edition: EDITION ? APP_TITLE : '',
@@ -1969,6 +2028,7 @@ const commands = {
   keepAliveGame({ game, on }) {
     for (const s of state.sites) if (s.game === String(game)) commands.keepAlive({ id: s.id, on: !!on });
   },
+  keepAwake({ on }) { state.keepAwake = !!on; updateAwake(); },
   addLive({ platform, channel }) {
     // Aceita nome do canal ou link (twitch.tv/canal, kick.com/canal).
     let c = String(channel || '').trim();

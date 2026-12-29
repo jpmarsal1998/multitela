@@ -52,6 +52,10 @@ Deixe lives da Twitch ou da Kick abertas gastando pouco, para acumular pontos de
 - Kick (1.15.2): o app abre a engrenagem do player e escolhe a menor qualidade (160p) sozinho. A barra mostra a
   qualidade real do vídeo. A leitura de pontos da Kick pode não funcionar em todos os canais.
 - Drops (prêmios de jogos) com troca automática de canal: ainda não.
+- **Não deixa o PC dormir** (1.15.3) enquanto tiver live, anti-AFK ou clique automático rodando (a tela pode
+  apagar). Desligue em Configurações → Sistema. Se o PC dormir mesmo assim, ao acordar o app recarrega as lives.
+- **Histórico da live** (⋯ da conta → "Histórico da live…" ou aba Avançado): quando a live começou/terminou,
+  baús, quedas, raids, se o PC dormiu/travou e se os pontos pararam de subir. A barra mostra ⏱ o tempo assistido ao vivo.
 
 ## Contas por jogo (barra lateral)
 - Cole o endereço do jogo (opcional: nome do jogo e da conta) e clique **+ Adicionar conta**.

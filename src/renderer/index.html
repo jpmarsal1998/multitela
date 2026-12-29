@@ -184,6 +184,11 @@
           <p class="hint edip"></p>
         </div>
         <div class="etab" data-etab="avancado" hidden>
+          <div class="keepBox liveBox" hidden>
+            <b class="boxTitle">Histórico da live</b>
+            <p class="hint liveSum"></p>
+            <ul class="liveEvents"></ul>
+          </div>
           <label class="field">Recarregar se aparecer o texto
             <input class="watchText" maxlength="80" placeholder="ex.: Desconectado" title="A cada 20 s o app procura esse texto na página; se achar, recarrega."></label>
           <div class="row">
@@ -355,6 +360,9 @@
         </div>
 
         <h3>Sistema</h3>
+        <label class="check" title="Com live, anti-AFK ou clique automático rodando, o Windows não suspende o PC. A tela ainda pode apagar.">
+          <input type="checkbox" id="keepAwake"> Não deixar o PC dormir com live, anti-AFK ou clique automático rodando</label>
+        <p class="hint" id="awakeInfo"></p>
         <label class="check"><input type="checkbox" id="openAtLogin"> Iniciar com o Windows</label>
         <label class="check"><input type="checkbox" id="startHidden"> …já escondido na bandeja</label>
         <button id="tray" class="wide" title="Esconde na bandeja; os jogos continuam rodando">Esconder na bandeja</button>
