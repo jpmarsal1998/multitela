@@ -87,6 +87,10 @@ img, picture, video, canvas, embed, object, svg image { visibility: hidden !impo
 }
 html, body { background: #101216 !important; color-scheme: dark; }`;
 
+// Live da Kick: pede 160p antes do player abrir (o player lê isso da sessão da aba).
+// O app também escolhe 160p no menu do player, se a Kick ignorar isto.
+if (/(^|\.)kick\.com$/.test(location.hostname)) { try { sessionStorage.setItem('stream_quality', '160'); } catch (_) {} }
+
 if (!isCaptcha()) {
   let installed = false;
   let lightKey = null;

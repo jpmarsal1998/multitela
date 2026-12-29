@@ -49,7 +49,8 @@ Deixe lives da Twitch ou da Kick abertas gastando pouco, para acumular pontos de
 - Se a live **pausar**, volta a tocar; se o **vídeo travar** por 1 min, recarrega; depois de um **raid**,
   volta para o canal da conta em ~20 s. Aviso de conteúdo adulto da Twitch é aceito sozinho.
 - Cada live pode ter uma conta diferente (login separado), como as contas dos jogos.
-- Kick: a qualidade baixa e a leitura de pontos podem não funcionar em todos os canais (a Kick muda muito).
+- Kick (1.15.2): o app abre a engrenagem do player e escolhe a menor qualidade (160p) sozinho. A barra mostra a
+  qualidade real do vídeo. A leitura de pontos da Kick pode não funcionar em todos os canais.
 - Drops (prêmios de jogos) com troca automática de canal: ainda não.
 
 ## Contas por jogo (barra lateral)

@@ -1088,7 +1088,7 @@ function livePrep() {
   try {
     const want = location.hostname.endsWith('twitch.tv')
       ? { 'video-quality': JSON.stringify({ default: '160p30' }), 'video-muted': JSON.stringify({ default: false }) }
-      : { stream_quality: '160' };
+      : {};
     let changed = false;
     for (const [k, v] of Object.entries(want)) if (localStorage.getItem(k) !== v) { localStorage.setItem(k, v); changed = true; }
     return changed;
@@ -1137,6 +1137,23 @@ function liveScan(channel) {
     const p = [...document.querySelectorAll('button, span, div')].find((e) => e.children.length < 3 && /^[\d.,]+\s*(k|mil)?\s*(pts|pontos|points)$/i.test((e.textContent || '').trim()));
     out.points = p ? num(p.textContent) : null;
     if (v && v.paused && out.live) { try { v.play(); out.what = 'play'; } catch (_) {} }
+    // Qualidade: a Kick só obedece ao menu da engrenagem do player. Se o vídeo está acima de
+    // 160p, abre o menu (1ª vez) e escolhe a menor opção (vez seguinte). Clique de verdade.
+    if (v && out.live && v.videoHeight > 200) {
+      const items = [...document.querySelectorAll('[role="menuitemradio"]')].filter(vis)
+        .map((e) => ({ e, h: parseInt(String(e.textContent || '').replace(/\D+/g, ' ').trim(), 10) || 0 })).filter((x) => x.h > 0);
+      if (items.length) {
+        const low = items.sort((a, b) => a.h - b.h)[0];
+        const r = vis(low.e);
+        if (r && low.e.getAttribute('aria-checked') !== 'true') { out.click = { x: r.left + r.width / 2, y: r.top + r.height / 2, w: innerWidth }; out.what = 'qualidade'; }
+      } else {
+        const vr = v.getBoundingClientRect();
+        const near = [...document.querySelectorAll('button[aria-haspopup="menu"]')].filter((b) => { const r = b.getBoundingClientRect(); return r.top >= vr.top - 8 && r.bottom <= vr.bottom + 60 && r.left >= vr.left - 8 && r.right <= vr.right + 8; });
+        const cog = near.find((b) => /settings|quality|configura|qualidade|ajustes|calidad/i.test((b.getAttribute('aria-label') || '') + ' ' + (b.title || '') + ' ' + b.textContent)) || (near.length === 1 ? near[0] : null);
+        const r = vis(cog);
+        if (r) { out.click = { x: r.left + r.width / 2, y: r.top + r.height / 2, w: innerWidth }; out.what = 'menu'; }
+      }
+    }
   }
   return out;
 }
@@ -1178,6 +1195,9 @@ setInterval(async () => {
     i.stall = r.live && r.video && !r.paused && !moving ? i.stall + 1 : 0;
     i.time = r.time;
     if (i.stall >= 6) { i.stall = 0; wc.reload(); i.note = 'vídeo travou, recarregou'; }
+    // Menu de qualidade da Kick: no máx. 6 tentativas por vídeo (não fica clicando à toa).
+    if (r.h && r.h <= 200) i.qTries = 0;
+    if (r.click && (r.what === 'menu' || r.what === 'qualidade') && (i.qTries = (i.qTries || 0) + 1) > 6) r.click = null;
     if (r.click) {
       await clickAt(v, wc.mainFrame, { ...r.click, i: 0 });
       if (r.what === 'bau') i.chests++;
